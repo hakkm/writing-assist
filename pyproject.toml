@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "writing-assist"
+version = "0.1.0"
+description = "Galaxy AI-style Writing Assist for Linux (Spelling & Grammar, Writing Style, Summarize, Compose) built with GTK4 & Libadwaita."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = [
+    "httpx>=0.24.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.4.0",
+]
+
+[project.scripts]
+writing-assist = "writing_assist.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+writing_assist = ["assets/*.css"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
