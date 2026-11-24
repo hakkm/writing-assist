@@ -1,0 +1,34 @@
+{
+  "task_id": "T-003",
+  "goal": "Install and update local Linux laptop copies from VPS-published Git changes",
+  "allowed_files": [
+    "tools/laptop*.py",
+    "tests/test_laptop*.py",
+    "docs/laptop*.md",
+    "README.md",
+    "scope_contract.json",
+    "outputs/scope/closed/*.json"
+  ],
+  "forbidden_files": [
+    "src/**",
+    "data/**",
+    "**/.env*",
+    "**/*secret*"
+  ],
+  "acceptance_criteria": [
+    "PYTHONPATH=src python3 -m unittest discover -s tests -v passes",
+    "Failed preparation preserves current release",
+    "Launcher supports paths containing spaces; rollback restores previous release",
+    "Install/update requires no development checkout changes or copying API keys"
+  ],
+  "rollback_plan": [
+    "Revert the T-003 change to remove installer and documentation.",
+    "On a laptop run writing-assist-update --rollback to select the previous retained release; settings remain in ~/.config/writing-assist."
+  ],
+  "approvals_required": [
+    "Human approval before expanding allowed_files or weakening forbidden_files",
+    "Human approval before changing global desktop keybindings",
+    "Human approval before publishing, pushing, or deploying"
+  ],
+  "runtime_approval_gap": "Runtime has no interactive tool approval enforcement; agent must stop and request human authorization before any listed action."
+}

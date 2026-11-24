@@ -100,7 +100,7 @@ class WritingAssistWindow(Adw.ApplicationWindow):
 
         # Right header buttons: grab selection + settings
         grab_btn = Gtk.Button(icon_name="edit-paste-symbolic")
-        grab_btn.set_tooltip_text("Grab selected text / clipboard")
+        grab_btn.set_tooltip_text("Grab selected text / clipboard (Ctrl+Shift+V)")
         grab_btn.connect("clicked", lambda _b: self.refresh_from_selection(show_toast=True))
         header.pack_end(grab_btn)
 
@@ -108,6 +108,11 @@ class WritingAssistWindow(Adw.ApplicationWindow):
         settings_btn.set_tooltip_text("Settings (Ctrl+,)")
         settings_btn.connect("clicked", lambda _b: self.open_preferences())
         header.pack_end(settings_btn)
+
+        help_btn = Gtk.Button(icon_name="input-keyboard-symbolic")
+        help_btn.set_tooltip_text("Keyboard shortcuts (Ctrl+?)")
+        help_btn.connect("clicked", lambda _b: self.show_shortcut_help())
+        header.pack_end(help_btn)
 
         toolbar_view.add_top_bar(header)
 
@@ -363,6 +368,7 @@ class WritingAssistWindow(Adw.ApplicationWindow):
 
     def _install_shortcuts(self) -> None:
         key_ctrl = Gtk.EventControllerKey()
+        key_ctrl.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         key_ctrl.connect("key-pressed", self._on_key_pressed)
         self.add_controller(key_ctrl)
 
@@ -376,15 +382,32 @@ class WritingAssistWindow(Adw.ApplicationWindow):
         ctrl = bool(state & Gdk.ModifierType.CONTROL_MASK)
         shift = bool(state & Gdk.ModifierType.SHIFT_MASK)
 
-        if keyval == Gdk.KEY_Escape:
+        if state & (Gdk.ModifierType.ALT_MASK | Gdk.ModifierType.SUPER_MASK
+                    | Gdk.ModifierType.META_MASK | Gdk.ModifierType.HYPER_MASK):
+            return False
+
+        if ctrl and keyval == Gdk.KEY_question:
+            self.show_shortcut_help()
+            return True
+
+        if ctrl and not shift and keyval in (Gdk.KEY_l, Gdk.KEY_L):
+            view = self._compose_view if self._active_mode == "compose" else self._source_view
+            view.grab_focus()
+            return True
+
+        if ctrl and shift and keyval in (Gdk.KEY_v, Gdk.KEY_V):
+            self.refresh_from_selection(show_toast=True)
+            return True
+
+        if keyval == Gdk.KEY_Escape and not ctrl and not shift:
             self._dismiss_window()
             return True
 
-        if ctrl and keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+        if ctrl and not shift and keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
             self.run_active_mode()
             return True
 
-        if ctrl and keyval == Gdk.KEY_comma:
+        if ctrl and not shift and keyval == Gdk.KEY_comma:
             self.open_preferences()
             return True
 
@@ -393,13 +416,31 @@ class WritingAssistWindow(Adw.ApplicationWindow):
                 self._copy_text(self._primary_result_text)
                 return True
 
-        if ctrl and keyval in (Gdk.KEY_1, Gdk.KEY_2, Gdk.KEY_3, Gdk.KEY_4):
+        if ctrl and not shift and keyval in (Gdk.KEY_1, Gdk.KEY_2, Gdk.KEY_3, Gdk.KEY_4):
             idx = keyval - Gdk.KEY_1
             if 0 <= idx < len(MODES):
                 self.set_mode(MODES[idx][0])
                 return True
 
         return False
+
+    def show_shortcut_help(self) -> None:
+        dialog = Adw.MessageDialog(
+            transient_for=self,
+            heading="Keyboard shortcuts",
+            body=("Ctrl+Enter — Run active mode\n"
+                  "Ctrl+1–4 — Grammar, Style, Summarize, Compose\n"
+                  "Ctrl+L — Focus editor\n"
+                  "Ctrl+Shift+V — Grab selection / clipboard\n"
+                  "Ctrl+Shift+C — Copy primary result\n"
+                  "Ctrl+, — Settings\n"
+                  "Ctrl+? — Keyboard shortcuts\n"
+                  "Escape — Dismiss window"),
+        )
+        dialog.add_response("close", "Close")
+        dialog.set_default_response("close")
+        dialog.set_close_response("close")
+        dialog.present()
 
     def _refresh_provider_badge(self) -> None:
         preset = self._config.get_preset()

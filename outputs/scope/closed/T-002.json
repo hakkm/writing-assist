@@ -1,0 +1,41 @@
+{
+  "task_id": "T-002",
+  "goal": "Fail loudly on unavailable native GUI dependencies and gate agent initialization",
+  "allowed_files": [
+    "src/writing_assist/cli*.py",
+    "src/writing_assist/readiness*.py",
+    "tools/init*",
+    "tools/pre_task*.sh",
+    "tests/test_init*.py",
+    "tests/test_readiness*.py",
+    "docs/init*.md",
+    ".github/workflows/agent-init*.yml",
+    "scope_contract.json",
+    "outputs/scope/closed/*.json",
+    "init_report.json",
+    "tests/test_scope*.py"
+  ],
+  "forbidden_files": [
+    "src/writing_assist/ui/**",
+    "src/writing_assist/assets/**",
+    "data/**",
+    "**/.env*",
+    "**/*secret*"
+  ],
+  "acceptance_criteria": [
+    "PYTHONPATH=src python3 -m unittest discover -s tests -v passes",
+    "Missing gi, Gtk or Adw produces a fail probe and nonzero startup/init exit",
+    "Probes run offline under three seconds and reports repeat except timestamp",
+    "Shell hook preserves init exit status and CI agent depends on init"
+  ],
+  "rollback_plan": [
+    "Revert the commit containing T-001 to restore prior keyboard handling and remove task-added scope files.",
+    "If changes are uncommitted, restore only task-edited tracked files and remove only task-created files; preserve pre-existing untracked files."
+  ],
+  "approvals_required": [
+    "Human approval before expanding allowed_files or weakening forbidden_files",
+    "Human approval before changing global desktop keybindings",
+    "Human approval before publishing, pushing, or deploying"
+  ],
+  "runtime_approval_gap": "Runtime has no interactive tool approval enforcement; agent must stop and request human authorization before any listed action."
+}

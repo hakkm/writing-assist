@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "timestamp": "2026-11-23T23:58:32.791511+00:00",
+  "repo_paths": [
+    "src/writing_assist",
+    "tests",
+    "tools",
+    "docs"
+  ],
+  "test_command": "PYTHONPATH=src python3 -m unittest discover -s tests -v",
+  "probes": [
+    {
+      "name": "runtime",
+      "status": "pass",
+      "detail": "Python 3.12.3; requires >=3.10"
+    },
+    {
+      "name": "dependencies",
+      "status": "fail",
+      "detail": "httpx missing"
+    },
+    {
+      "name": "test_command",
+      "status": "pass",
+      "detail": "PYTHONPATH=src python3 -m unittest discover -s tests -v"
+    },
+    {
+      "name": "required_env",
+      "status": "pass",
+      "detail": "No required env vars for offline agent work; optional keys present: none"
+    },
+    {
+      "name": "state_freshness",
+      "status": "pass",
+      "detail": "Workbench state is valid and fresh (<=7 days)"
+    },
+    {
+      "name": "desktop",
+      "status": "pass",
+      "detail": "PyGObject, GTK 4 and Libadwaita 1 load successfully; no display required."
+    }
+  ]
+}

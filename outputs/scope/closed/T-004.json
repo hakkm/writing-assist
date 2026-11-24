@@ -1,0 +1,52 @@
+{
+  "task_id": "T-004",
+  "goal": "Ship in-app shortcuts, fail-loud initialization, and local laptop installation/update workflow in one PR",
+  "allowed_files": [
+    "src/writing_assist/ui/**",
+    "tests/test_*shortcut*.py",
+    "tests/test_scope*.py",
+    "tools/scope_*.py",
+    ".github/workflows/scope-*.yml",
+    "scope_contract.json",
+    "outputs/scope/closed/*.json",
+    "docs/shortcuts*.md",
+    "src/writing_assist/cli*.py",
+    "src/writing_assist/readiness*.py",
+    "tools/init*",
+    "tools/pre_task*.sh",
+    "tests/test_init*.py",
+    "tests/test_readiness*.py",
+    "docs/init*.md",
+    ".github/workflows/agent-init*.yml",
+    "init_report.json",
+    "tools/laptop*.py",
+    "tests/test_laptop*.py",
+    "docs/laptop*.md",
+    "README.md"
+  ],
+  "forbidden_files": [
+    "src/writing_assist/assets/**",
+    "src/writing_assist/config*.py",
+    "src/writing_assist/shortcut*.py",
+    "data/**",
+    "**/.env*",
+    "**/*secret*"
+  ],
+  "acceptance_criteria": [
+    "PYTHONPATH=src python3 -m unittest discover -s tests -v passes",
+    "Scope checker accepts the full merge diff",
+    "Headless GUI launch returns 1 with actionable guidance",
+    "CI init uses system-compatible Python GI bindings and gates the test job",
+    "Installer preserves current release on preparation failure and supports rollback"
+  ],
+  "rollback_plan": [
+    "Revert the PR merge commit to restore the prior UI and CLI and remove added tooling.",
+    "On laptops use writing-assist-update --rollback to restore the previous local release; retain ~/.config/writing-assist settings."
+  ],
+  "approvals_required": [
+    "Human approval before expanding allowed_files or weakening forbidden_files",
+    "Human approval before changing global desktop keybindings",
+    "Human approval before publishing, pushing, or deploying"
+  ],
+  "runtime_approval_gap": "Runtime has no interactive tool approval enforcement; agent must stop and request human authorization before any listed action."
+}

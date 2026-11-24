@@ -1,0 +1,38 @@
+{
+  "task_id": "T-001",
+  "goal": "Add discoverable in-app keyboard shortcuts in src/writing_assist/ui/**.",
+  "allowed_files": [
+    "src/writing_assist/ui/**",
+    "tests/test_*shortcut*.py",
+    "tests/test_scope*.py",
+    "tools/scope_*.py",
+    ".github/workflows/scope-*.yml",
+    "scope_contract.json",
+    "outputs/scope/closed/*.json",
+    "docs/shortcuts*.md"
+  ],
+  "forbidden_files": [
+    "src/writing_assist/assets/**",
+    "src/writing_assist/shortcut*.py",
+    "src/writing_assist/config*.py",
+    "data/**",
+    "**/.env*",
+    "**/*secret*"
+  ],
+  "acceptance_criteria": [
+    "PYTHONPATH=src python3 -m unittest discover -s tests -v passes",
+    "Scope checker passes for every task-owned changed path; rejects forbidden and unlisted paths",
+    "Ctrl+L focuses the active editor; Ctrl+Shift+V imports selection/clipboard; Ctrl+? opens shortcut help",
+    "Existing keyboard shortcuts remain available; extra Alt/Super modifiers do not trigger actions"
+  ],
+  "rollback_plan": [
+    "Revert the commit containing T-001 to restore prior keyboard handling and remove task-added scope files.",
+    "If changes are uncommitted, restore only task-edited tracked files and remove only task-created files; preserve pre-existing untracked files."
+  ],
+  "approvals_required": [
+    "Human approval before expanding allowed_files or weakening forbidden_files",
+    "Human approval before changing global desktop keybindings",
+    "Human approval before publishing, pushing, or deploying"
+  ],
+  "runtime_approval_gap": "Runtime has no interactive tool approval enforcement; agent must stop and request human authorization before any listed action."
+}

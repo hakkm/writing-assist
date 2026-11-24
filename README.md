@@ -31,6 +31,10 @@ Optional:
   - X11: install `xdotool` (and `xclip` or `xsel`)
   - Without these tools, **Replace** copies the result to your clipboard and closes the popup so `Ctrl+V` pastes immediately.
 
+## Using two laptops
+
+Develop on the VPS and install local desktop copies on both laptops. See [laptop setup and updates](docs/laptops.md) for one-time installation, the update command, and rollback.
+
 ## Quick Start
 
 Run directly from this repository (uses system Python so `python3-gi` works out of the box):

@@ -117,10 +117,16 @@ def main(argv: list[str] | None = None) -> int:
         print(status.message)
         return 0 if not status.installed else 1
 
+    from writing_assist.readiness import check_ui_dependencies
+    _name, status, detail = check_ui_dependencies(require_display=True)
+    if status == "fail":
+        print("Cannot launch Writing Assist: " + detail, file=sys.stderr)
+        return 1
+
     # Launch GTK4 / Libadwaita GUI
     try:
         from writing_assist.ui.app import run_app
-    except ImportError as exc:
+    except (ImportError, ValueError) as exc:
         print(
             "Failed to load GTK4 / Libadwaita UI dependencies.\n"
             "Make sure python3-gi, gir1.2-gtk-4.0, and gir1.2-adw-1 are installed.\n"
