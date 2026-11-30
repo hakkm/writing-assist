@@ -1,0 +1,10 @@
+{
+  "task_id": "T-003",
+  "touched": [
+    "src/writing_assist/portal_paste.py",
+    "src/writing_assist/ui/window.py",
+    "tests/test_portal_paste.py"
+  ],
+  "forbidden_writes": [],
+  "off_scope_writes": []
+}

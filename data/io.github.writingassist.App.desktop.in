@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Writing Assist
+GenericName=AI Writing Assistant
+Comment=Galaxy AI-style Spelling & Grammar, Writing Style, Summarize, and Compose for Linux
+Exec=writing-assist
+Icon=accessories-text-editor
+Terminal=false
+Categories=Utility;Office;TextTools;
+Keywords=ai;writing;grammar;spelling;summarize;compose;style;galaxy;
+StartupNotify=false
+X-GNOME-UsesNotifications=false

@@ -1,0 +1,20 @@
+{
+  "task_id": "T-004",
+  "reviewed_tasks": ["T-001", "T-002", "T-003"],
+  "scores": {
+    "problem_fit": 2,
+    "scope_discipline": 2,
+    "assumptions": 1,
+    "verification_quality": 1,
+    "handoff_readiness": 1
+  },
+  "total": 7,
+  "verdict": "pass",
+  "findings": [
+    "Fixed: self-capture guard now skips forwarded primary/clipboard text when popup is already active.",
+    "Fixed: GTK clipboard fallback now routes to _compose_buffer in Compose mode.",
+    "Fixed: _authorizing_portal guard prevents duplicate portal auth dialogs on rapid banner clicks.",
+    "Fixed: _on_portal_open_failed now distinguishes timeout errors cleanly.",
+    "Recorded timing assumptions in agent_state.json; remaining test coverage gaps queued for T-006."
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "task_id": "T-011",
+  "goal": "Independent rubric review of T-009 and T-010 producing outputs/review/T-011.json and handoff packet.",
+  "allowed_files": [
+    "outputs/review/T-011.json",
+    "outputs/diff_summary.json",
+    "task_board.json",
+    "agent_state.json"
+  ],
+  "forbidden_files": [
+    "pyproject.toml"
+  ],
+  "acceptance_criteria": [
+    "env PYTHONPATH=src python3 -m unittest discover -s tests -v"
+  ],
+  "rollback_plan": "git checkout -- task_board.json agent_state.json && rm -f outputs/review/T-011.json"
+}

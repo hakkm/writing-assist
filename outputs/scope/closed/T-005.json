@@ -1,0 +1,15 @@
+{
+  "task_id": "T-005",
+  "goal": "Improve Replace UI ergonomics: switch Replace/Insert label based on whether an active selection was captured, support direct Replace from the Input Text editor, and surface clear clipboard-fallback feedback on failure or cancel.",
+  "allowed_files": [
+    "src/writing_assist/ui/window.py",
+    "tests/test_capture_replace.py"
+  ],
+  "forbidden_files": [
+    "pyproject.toml"
+  ],
+  "acceptance_criteria": [
+    "env PYTHONPATH=src python3 -m unittest discover -s tests -v"
+  ],
+  "rollback_plan": "git checkout -- src/writing_assist/ui/window.py tests/test_capture_replace.py"
+}

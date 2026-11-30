@@ -1,0 +1,12 @@
+{
+  "task_id": "T-001",
+  "touched": [
+    "src/writing_assist/clipboard.py",
+    "src/writing_assist/cli.py",
+    "src/writing_assist/ui/app.py",
+    "src/writing_assist/ui/window.py",
+    "tests/test_capture_replace.py"
+  ],
+  "forbidden_writes": [],
+  "off_scope_writes": []
+}

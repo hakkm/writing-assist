@@ -1,0 +1,11 @@
+{
+  "touched": [
+    "src/writing_assist/clipboard.py",
+    "src/writing_assist/ui/app.py",
+    "src/writing_assist/ui/window.py",
+    "scripts/e2e_replace_test.py",
+    "tests/test_capture_replace.py",
+    "task_board.json",
+    "agent_state.json"
+  ]
+}

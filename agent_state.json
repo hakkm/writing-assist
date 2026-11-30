@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "active_task_id": null,
+  "touched_files": [
+    "src/writing_assist/clipboard.py",
+    "src/writing_assist/ui/app.py",
+    "src/writing_assist/ui/window.py",
+    "scripts/e2e_replace_test.py",
+    "tests/test_capture_replace.py",
+    "task_board.json",
+    "agent_state.json"
+  ],
+  "assumptions": [
+    "Every shortcut trigger should always load the fresh output of `wl-paste --primary --no-newline` directly into the editor (falling back to `wl-paste --no-newline` if primary is empty, or clearing stale text if both are empty).",
+    "Passing `--text=...` / `--mode=...` / `--source=...` via equals-sign syntax prevents GLib GOptionContext from misparsing selections starting with `-` or `--`.",
+    "Removing the `already_active` skip ensures re-triggering the shortcut always refreshes the editor even if the daemon window was still visible or GTK4 had not yet cleared is_active().",
+    "No new runtime dependencies were added."
+  ],
+  "blockers": [],
+  "next_action": "T-014 complete: identical input keeps existing result and skips re-prompting. Ready for user verification."
+}

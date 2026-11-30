@@ -1,0 +1,10 @@
+{
+  "task_id": "T-006",
+  "touched": [
+    "src/writing_assist/shortcut.py",
+    "src/writing_assist/cli.py",
+    "tests/test_capture_replace.py"
+  ],
+  "forbidden_writes": [],
+  "off_scope_writes": []
+}

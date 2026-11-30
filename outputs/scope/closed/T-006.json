@@ -1,0 +1,16 @@
+{
+  "task_id": "T-006",
+  "goal": "Support warm --daemon shortcut integration so global shortcut activation opens near-instantly and forwards pre-captured text cleanly, and add comprehensive unit tests for the capture and replace pipeline.",
+  "allowed_files": [
+    "src/writing_assist/shortcut.py",
+    "src/writing_assist/cli.py",
+    "tests/test_capture_replace.py"
+  ],
+  "forbidden_files": [
+    "pyproject.toml"
+  ],
+  "acceptance_criteria": [
+    "env PYTHONPATH=src python3 -m unittest discover -s tests -v"
+  ],
+  "rollback_plan": "git checkout -- src/writing_assist/shortcut.py src/writing_assist/cli.py tests/test_capture_replace.py"
+}

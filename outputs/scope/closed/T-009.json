@@ -1,0 +1,20 @@
+{
+  "task_id": "T-009",
+  "goal": "Build an automated GTK4/Wayland multi-run E2E feedback harness (scripts/e2e_replace_test.py) and integrate it into AGENTS.md and docs/agent-rules.md.",
+  "allowed_files": [
+    "AGENTS.md",
+    "docs/agent-rules.md",
+    "scripts/e2e_replace_test.py",
+    "src/writing_assist/ui/app.py",
+    "src/writing_assist/ui/window.py",
+    "task_board.json",
+    "agent_state.json"
+  ],
+  "forbidden_files": [
+    "pyproject.toml"
+  ],
+  "acceptance_criteria": [
+    "env PYTHONPATH=src python3 -m unittest discover -s tests -v"
+  ],
+  "rollback_plan": "git checkout -- AGENTS.md docs/agent-rules.md src/writing_assist/ui/app.py src/writing_assist/ui/window.py task_board.json agent_state.json && rm -f scripts/e2e_replace_test.py"
+}

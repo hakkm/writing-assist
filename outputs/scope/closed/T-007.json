@@ -1,0 +1,17 @@
+{
+  "task_id": "T-007",
+  "goal": "Independent rubric review of UI ergonomics, daemon shortcut integration, and test suite (T-005 through T-006).",
+  "allowed_files": [
+    "outputs/review/T-007.json",
+    "outputs/diff_summary.json",
+    "task_board.json",
+    "agent_state.json"
+  ],
+  "forbidden_files": [
+    "pyproject.toml"
+  ],
+  "acceptance_criteria": [
+    "env PYTHONPATH=src python3 -m unittest discover -s tests -v"
+  ],
+  "rollback_plan": "git checkout -- task_board.json agent_state.json && rm -f outputs/review/T-007.json outputs/diff_summary.json"
+}

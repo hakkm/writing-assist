@@ -1,0 +1,11 @@
+{
+  "task_id": "T-013",
+  "touched": [
+    "outputs/review/T-013.json",
+    "outputs/diff_summary.json",
+    "task_board.json",
+    "agent_state.json"
+  ],
+  "forbidden_writes": [],
+  "off_scope_writes": []
+}

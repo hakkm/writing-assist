@@ -1,0 +1,14 @@
+{
+  "task_id": "T-009",
+  "touched": [
+    "AGENTS.md",
+    "docs/agent-rules.md",
+    "scripts/e2e_replace_test.py",
+    "src/writing_assist/ui/app.py",
+    "src/writing_assist/ui/window.py",
+    "task_board.json",
+    "agent_state.json"
+  ],
+  "forbidden_writes": [],
+  "off_scope_writes": []
+}

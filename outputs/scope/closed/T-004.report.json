@@ -1,0 +1,11 @@
+{
+  "task_id": "T-004",
+  "touched": [
+    "src/writing_assist/ui/window.py",
+    "outputs/review/T-004.json",
+    "task_board.json",
+    "agent_state.json"
+  ],
+  "forbidden_writes": [],
+  "off_scope_writes": []
+}

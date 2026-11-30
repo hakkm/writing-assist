@@ -1,0 +1,17 @@
+{
+  "task_id": "T-004",
+  "goal": "Independent rubric review of core capture, replace, and portal tasks (T-001 through T-003).",
+  "allowed_files": [
+    "src/writing_assist/ui/window.py",
+    "outputs/review/T-004.json",
+    "task_board.json",
+    "agent_state.json"
+  ],
+  "forbidden_files": [
+    "pyproject.toml"
+  ],
+  "acceptance_criteria": [
+    "env PYTHONPATH=src python3 -m unittest discover -s tests -v"
+  ],
+  "rollback_plan": "git checkout -- src/writing_assist/ui/window.py task_board.json agent_state.json && rm -f outputs/review/T-004.json"
+}

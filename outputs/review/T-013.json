@@ -1,0 +1,14 @@
+{
+  "task_id": "T-013",
+  "reviewed_tasks": ["T-012"],
+  "scores": {
+    "problem_fit": 2,
+    "scope_discipline": 2,
+    "assumptions": 2,
+    "verification_quality": 2,
+    "handoff_readiness": 2
+  },
+  "total": 10,
+  "verdict": "pass",
+  "findings": []
+}

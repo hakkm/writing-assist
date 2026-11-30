@@ -1,0 +1,17 @@
+{
+  "task_id": "T-002",
+  "goal": "Harden the in-place replacement pipeline: prevent Ctrl+Shift+Enter modifier collisions, write clipboard before hiding the window, add configurable focus-return delay, and optionally restore the previous clipboard after paste.",
+  "allowed_files": [
+    "src/writing_assist/config.py",
+    "src/writing_assist/ui/preferences.py",
+    "src/writing_assist/ui/window.py",
+    "tests/test_capture_replace.py"
+  ],
+  "forbidden_files": [
+    "pyproject.toml"
+  ],
+  "acceptance_criteria": [
+    "env PYTHONPATH=src python3 -m unittest discover -s tests -v"
+  ],
+  "rollback_plan": "git checkout -- src/writing_assist/config.py src/writing_assist/ui/preferences.py src/writing_assist/ui/window.py tests/test_capture_replace.py"
+}

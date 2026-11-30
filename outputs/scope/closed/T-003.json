@@ -1,0 +1,16 @@
+{
+  "task_id": "T-003",
+  "goal": "Harden xdg-desktop-portal RemoteDesktop lifecycle (rotating restore_token persistence, stale-token retry, clear error states) and add a proactive one-time authorization banner in the popup window before Replace is clicked.",
+  "allowed_files": [
+    "src/writing_assist/portal_paste.py",
+    "src/writing_assist/ui/window.py",
+    "tests/test_portal_paste.py"
+  ],
+  "forbidden_files": [
+    "pyproject.toml"
+  ],
+  "acceptance_criteria": [
+    "env PYTHONPATH=src python3 -m unittest discover -s tests -v"
+  ],
+  "rollback_plan": "git checkout -- src/writing_assist/portal_paste.py src/writing_assist/ui/window.py tests/test_portal_paste.py"
+}
