@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
+import shlex
 import sys
 import time
 from pathlib import Path
@@ -24,6 +26,36 @@ def _load_jsonl(path: Path) -> list[dict]:
     return [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
 
 
+def format_command(cmd: object) -> str:
+    if isinstance(cmd, list):
+        return shlex.join(str(part) for part in cmd)
+    return str(cmd)
+
+
+def filter_feedback_for_task(feedback: list[dict], task_id: str) -> list[dict]:
+    pattern = re.compile(rf"\b{re.escape(task_id)}\b")
+    matched: list[dict] = []
+    for record in feedback:
+        record_task_id = record.get("task_id")
+        if record_task_id is not None:
+            if str(record_task_id) == task_id:
+                matched.append(record)
+            continue
+        note = str(record.get("agent_note") or "")
+        if pattern.search(note):
+            matched.append(record)
+    return matched
+
+
+def _format_failed_attempt(record: dict) -> str:
+    cmd = format_command(record.get("command", ""))
+    exit_code = record.get("exit_code")
+    if exit_code is None:
+        error = record.get("error") or "null exit"
+        return f"{cmd} -> error ({error})"
+    return f"{cmd} -> exit {exit_code}"
+
+
 def derive_risks(verdict: dict, state: dict, review: dict) -> list[dict[str, str]]:
     risks: list[dict[str, str]] = []
     for f in verdict.get("findings", []) or []:
@@ -40,35 +72,55 @@ def derive_risks(verdict: dict, state: dict, review: dict) -> list[dict[str, str
     return risks
 
 
+def _validate_required(task_id: str, state: dict, verdict_path: Path, verdict: dict) -> None:
+    missing: list[str] = []
+    if not verdict_path.exists() or "passed" not in verdict:
+        missing.append(f"verification receipt (outputs/verification/{task_id}.json)")
+    next_action = state.get("next_action")
+    if not isinstance(next_action, str) or not next_action.strip():
+        missing.append("agent_state.json:next_action")
+    if missing:
+        raise ValueError(f"missing required handoff fields: {', '.join(missing)}")
+
+
 def generate_handoff(task_id: str, session_id: str | None = None) -> dict[str, object]:
     state = _load_json(ROOT / "agent_state.json", {})
-    verdict = _load_json(ROOT / "outputs" / "verification" / f"{task_id}.json", {})
+    verdict_path = ROOT / "outputs" / "verification" / f"{task_id}.json"
+    verdict = _load_json(verdict_path, {})
+    _validate_required(task_id, state, verdict_path, verdict)
+
     review = _load_json(ROOT / "outputs" / "review" / f"{task_id}.json", {})
-    feedback = _load_jsonl(ROOT / "feedback_record.jsonl")
+    feedback = filter_feedback_for_task(_load_jsonl(ROOT / "feedback_record.jsonl"), task_id)
     diff = _load_json(ROOT / "outputs" / "diff_summary.json", {})
+    changed_files = list(diff.get("touched") or state.get("touched_files") or [])
 
     payload = {
         "session_id": session_id or str(int(time.time())),
         "timestamp": time.time(),
         "task_id": task_id,
         "summary": f"task {task_id}: gate={verdict.get('passed')} review={review.get('verdict')}",
-        "changed_files": diff.get("touched", []),
-        "commands_run": [str(r.get("command")) for r in feedback],
+        "changed_files": changed_files,
+        "commands_run": [format_command(r.get("command", "")) for r in feedback],
         "failed_attempts": [
-            f"{r.get('command')} -> exit {r.get('exit_code')}"
-            for r in feedback if r.get("exit_code") not in (0, None)
+            _format_failed_attempt(r)
+            for r in feedback if r.get("exit_code") != 0
         ],
         "open_risks": derive_risks(verdict, state, review),
-        "next_action": str(state.get("next_action") or "no next_action recorded; needs human"),
+        "next_action": str(state["next_action"]).strip(),
         "verdict_pointer": {
             "verdict": f"outputs/verification/{task_id}.json",
             "review": f"outputs/review/{task_id}.json",
         },
     }
-    out = ROOT / "outputs" / "handoff" / payload["session_id"]
+    handoff_root = ROOT / "outputs" / "handoff"
+    out = handoff_root / payload["session_id"]
     out.mkdir(parents=True, exist_ok=True)
-    (out / "handoff.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    (out / "handoff.md").write_text(_render_markdown(payload), encoding="utf-8")
+    rendered_json = json.dumps(payload, indent=2) + "\n"
+    rendered_md = _render_markdown(payload)
+    (out / "handoff.json").write_text(rendered_json, encoding="utf-8")
+    (out / "handoff.md").write_text(rendered_md, encoding="utf-8")
+    (handoff_root / "latest.json").write_text(rendered_json, encoding="utf-8")
+    (handoff_root / "latest.md").write_text(rendered_md, encoding="utf-8")
     return payload
 
 
