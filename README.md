@@ -23,6 +23,19 @@ All four Galaxy AI Writing Assist modes in a sleek, keyboard-driven floating pop
 
 ## Installation
 
+### Quick Install Prompt (for AI Assistants)
+
+Using Claude Code, Codex, Cursor, or another AI coding agent? Copy and paste this prompt to install and set up Writing Assist automatically:
+
+```text
+Install Writing Assist for Linux from https://github.com/hakkm/writing-assist.git:
+1. Detect my Linux distro (Ubuntu/Debian, Fedora, or Arch) and desktop session (Wayland/X11, GNOME/KDE/wlroots).
+2. Install the required system packages (GTK4, Libadwaita, PyGObject, wl-clipboard/xclip, python3-httpx, plus wtype/xdotool if needed for my compositor).
+3. Clone https://github.com/hakkm/writing-assist.git into ~/writing-assist (or a clean folder) and install it with `pip install --user --no-build-isolation --no-deps -e .`.
+4. If I'm on GNOME, register the global keyboard shortcut with `writing-assist install-shortcut --daemon` (ask me first if I want a custom keybinding instead of Super+Shift+W).
+5. Run `writing-assist status` to verify everything works, and ask me if I want to configure a free Google Gemini AI Studio API key or local Ollama.
+```
+
 ### 1. Install System Dependencies
 
 Writing Assist uses system Python GTK4 / Libadwaita bindings (`PyGObject`) and Wayland/X11 clipboard tools.
@@ -120,6 +133,18 @@ Open **Settings** (`Ctrl+,` or the gear icon) to choose a preset and test your c
 | **Groq** | `https://api.groq.com/openai/v1` | `llama-3.3-70b-versatile` | `GROQ_API_KEY` or Settings |
 
 Configuration is saved to `~/.config/writing-assist/config.json` with `0600` permissions.
+
+### Free Cloud Option: Google Gemini AI Studio API Key
+
+If you don't want to run a local Ollama model, you can use **Google Gemini for free** with an API key from Google AI Studio:
+
+1. Go to [Google AI Studio — API Keys](https://aistudio.google.com/apikey) and sign in with a Google account.
+2. Click **Create API key** (the free tier works with `gemini-2.5-flash`, no credit card required).
+3. Open Writing Assist **Settings** (`Ctrl+,`), pick **Google Gemini** from the Provider dropdown, paste your API key, and click **Test Connection → Save**.
+   - Alternatively, export it in your shell profile:
+     ```bash
+     export GEMINI_API_KEY="your-api-key-here"
+     ```
 
 ---
 
