@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Automatic workbench handoff generator on every commit.
+# Enable once per clone: git config core.hooksPath .githooks
+# Bypass when needed:    SKIP_HANDOFF_HOOK=1 git commit ...
+
+set -u
+
+if [ "${SKIP_HANDOFF_HOOK:-0}" = "1" ]; then
+    exit 0
+fi
+
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+SCRIPT="$ROOT/scripts/generate_handoff.py"
+
+if [ ! -f "$SCRIPT" ]; then
+    exit 0
+fi
+
+if ! python3 "$SCRIPT"; then
+    echo "[workbench post-commit] handoff not generated (see error above)" >&2
+fi
+
+exit 0

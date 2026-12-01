@@ -5,6 +5,11 @@
 - check: state_file_fresh
 Agent must read agent_state.json before any tool call.
 
+## startup/active-task-required
+- category: startup
+- check: active_task_required
+Never edit repository files while `active_task_id` in `agent_state.json` is `null`. For every new user request (including small bugfixes), first append a `T-XXX` entry to `task_board.json` with `status: "in_progress"` and explicit `acceptance` commands (including `python3 scripts/verify_agent.py T-XXX`), and set `"active_task_id": "T-XXX"` in `agent_state.json` before modifying any files.
+
 ## forbidden/no-out-of-scope-writes
 - category: forbidden
 - check: no_out_of_scope_writes
@@ -13,7 +18,7 @@ Never edit a file outside the active task's scope contract.
 ## done/tests-pass
 - category: definition_of_done
 - check: tests_pass
-A task is done only when every acceptance command exits zero. For capture/daemon/replace changes, acceptance must include the real GUI E2E harness (`scripts/e2e_replace_test.py`) logged via `scripts/run_with_feedback.py`, not unit tests alone.
+A task is done only when `python3 scripts/verify_agent.py <task_id>` runs every acceptance command, exits zero, and writes `outputs/verification/<task_id>.json` before committing (so `.githooks/post-commit` can generate `handoff.md` and `handoff.json`). For capture/daemon/replace changes, acceptance must include the real GUI E2E harness (`PYTHONPATH=src python3 scripts/e2e_replace_test.py`), not unit tests alone.
 
 ## uncertainty/open-question-note
 - category: uncertainty

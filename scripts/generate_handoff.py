@@ -5,8 +5,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
-import shlex
 import sys
 import time
 from pathlib import Path
@@ -18,42 +16,6 @@ def _load_json(path: Path, default):
     if not path.exists():
         return default
     return json.loads(path.read_text(encoding="utf-8"))
-
-
-def _load_jsonl(path: Path) -> list[dict]:
-    if not path.exists():
-        return []
-    return [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
-
-
-def format_command(cmd: object) -> str:
-    if isinstance(cmd, list):
-        return shlex.join(str(part) for part in cmd)
-    return str(cmd)
-
-
-def filter_feedback_for_task(feedback: list[dict], task_id: str) -> list[dict]:
-    pattern = re.compile(rf"\b{re.escape(task_id)}\b")
-    matched: list[dict] = []
-    for record in feedback:
-        record_task_id = record.get("task_id")
-        if record_task_id is not None:
-            if str(record_task_id) == task_id:
-                matched.append(record)
-            continue
-        note = str(record.get("agent_note") or "")
-        if pattern.search(note):
-            matched.append(record)
-    return matched
-
-
-def _format_failed_attempt(record: dict) -> str:
-    cmd = format_command(record.get("command", ""))
-    exit_code = record.get("exit_code")
-    if exit_code is None:
-        error = record.get("error") or "null exit"
-        return f"{cmd} -> error ({error})"
-    return f"{cmd} -> exit {exit_code}"
 
 
 def derive_risks(verdict: dict, state: dict, review: dict) -> list[dict[str, str]]:
@@ -83,33 +45,50 @@ def _validate_required(task_id: str, state: dict, verdict_path: Path, verdict: d
         raise ValueError(f"missing required handoff fields: {', '.join(missing)}")
 
 
-def generate_handoff(task_id: str, session_id: str | None = None) -> dict[str, object]:
+def resolve_task_id(task_id: str | None) -> str:
+    if task_id and task_id.strip():
+        return task_id.strip()
     state = _load_json(ROOT / "agent_state.json", {})
-    verdict_path = ROOT / "outputs" / "verification" / f"{task_id}.json"
-    verdict = _load_json(verdict_path, {})
-    _validate_required(task_id, state, verdict_path, verdict)
+    active = state.get("active_task_id") if isinstance(state, dict) else None
+    if isinstance(active, str) and active.strip():
+        return active.strip()
+    board = _load_json(ROOT / "task_board.json", [])
+    if isinstance(board, list) and board:
+        in_progress = [t for t in board if isinstance(t, dict) and t.get("status") == "in_progress" and t.get("id")]
+        if in_progress:
+            return str(in_progress[-1]["id"])
+        with_ids = [t for t in board if isinstance(t, dict) and t.get("id")]
+        if with_ids:
+            return str(with_ids[-1]["id"])
+    raise ValueError("could not resolve task_id from arguments, agent_state.json, or task_board.json")
 
-    review = _load_json(ROOT / "outputs" / "review" / f"{task_id}.json", {})
-    feedback = filter_feedback_for_task(_load_jsonl(ROOT / "feedback_record.jsonl"), task_id)
+
+def generate_handoff(task_id: str | None = None, session_id: str | None = None) -> dict[str, object]:
+    resolved_task_id = resolve_task_id(task_id)
+    state = _load_json(ROOT / "agent_state.json", {})
+    verdict_path = ROOT / "outputs" / "verification" / f"{resolved_task_id}.json"
+    verdict = _load_json(verdict_path, {})
+    _validate_required(resolved_task_id, state, verdict_path, verdict)
+
+    review = _load_json(ROOT / "outputs" / "review" / f"{resolved_task_id}.json", {})
     diff = _load_json(ROOT / "outputs" / "diff_summary.json", {})
     changed_files = list(diff.get("touched") or state.get("touched_files") or [])
+    commands_run = [str(c) for c in (verdict.get("commands_run") or [])]
+    failed_attempts = [str(f) for f in (verdict.get("failed_attempts") or [])]
 
     payload = {
         "session_id": session_id or str(int(time.time())),
         "timestamp": time.time(),
-        "task_id": task_id,
-        "summary": f"task {task_id}: gate={verdict.get('passed')} review={review.get('verdict')}",
+        "task_id": resolved_task_id,
+        "summary": f"task {resolved_task_id}: gate={verdict.get('passed')} review={review.get('verdict')}",
         "changed_files": changed_files,
-        "commands_run": [format_command(r.get("command", "")) for r in feedback],
-        "failed_attempts": [
-            _format_failed_attempt(r)
-            for r in feedback if r.get("exit_code") != 0
-        ],
+        "commands_run": commands_run,
+        "failed_attempts": failed_attempts,
         "open_risks": derive_risks(verdict, state, review),
         "next_action": str(state["next_action"]).strip(),
         "verdict_pointer": {
-            "verdict": f"outputs/verification/{task_id}.json",
-            "review": f"outputs/review/{task_id}.json",
+            "verdict": f"outputs/verification/{resolved_task_id}.json",
+            "review": f"outputs/review/{resolved_task_id}.json",
         },
     }
     handoff_root = ROOT / "outputs" / "handoff"
@@ -156,7 +135,7 @@ def _render_markdown(p: dict[str, object]) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("task_id")
+    ap.add_argument("task_id", nargs="?", default=None)
     ap.add_argument("--session-id", default=None)
     args = ap.parse_args()
     try:

@@ -28,4 +28,3 @@ htmlcov/
 
 # Agent workbench runtime output
 init_report.json
-feedback_record.jsonl

@@ -22,7 +22,6 @@ This checks the Python runtime, dependencies, GTK4/Libadwaita bindings, and an a
 ## Scripts & Schemas
 
 - Startup probe: [`scripts/init_agent.py`](scripts/init_agent.py)
-- Command runner (logs to `feedback_record.jsonl`): [`scripts/run_with_feedback.py`](scripts/run_with_feedback.py)
 - Verification gate: [`scripts/verify_agent.py`](scripts/verify_agent.py)
 - Handoff generator: [`scripts/generate_handoff.py`](scripts/generate_handoff.py)
 - Schemas: [`schemas/`](schemas/)
@@ -31,7 +30,7 @@ This checks the Python runtime, dependencies, GTK4/Libadwaita bindings, and an a
 
 From the repository root:
 - Unit tests: `PYTHONPATH=src python3 -m unittest discover -s tests -v`
-- Real GUI E2E (Wayland/GTK4 multi-run capture + in-place replace): `python3 scripts/run_with_feedback.py --note "E2E replace" -- env PYTHONPATH=src python3 scripts/e2e_replace_test.py`
+- Real GUI E2E (Wayland/GTK4 multi-run capture + in-place replace): `PYTHONPATH=src python3 scripts/e2e_replace_test.py`
 
 For any change affecting selection capture, daemon activation, clipboard handling, or in-place replacement, **both** unit tests and the E2E harness must pass before handing off for human review.
 
