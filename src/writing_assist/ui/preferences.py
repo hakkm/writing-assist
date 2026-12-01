@@ -38,6 +38,8 @@ class PreferencesDialog(Adw.PreferencesDialog):
         self,
         config: AppConfig,
         on_saved: Callable[[AppConfig], None] | None = None,
+        *,
+        initial_page: str | None = None,
     ) -> None:
         super().__init__(title="Writing Assist Settings")
         self._config = config
@@ -46,12 +48,20 @@ class PreferencesDialog(Adw.PreferencesDialog):
         self._suppress_preset_signal = False
 
         self._build_ai_page()
+        self._build_profile_page()
         self._build_behavior_page()
+
+        if initial_page:
+            self.set_visible_page_name(initial_page)
 
         self.connect("closed", self._handle_closed)
 
     def _build_ai_page(self) -> None:
-        page = Adw.PreferencesPage(title="AI Provider", icon_name="network-server-symbolic")
+        page = Adw.PreferencesPage(
+            name="ai",
+            title="AI Provider",
+            icon_name="network-server-symbolic",
+        )
 
         provider_group = Adw.PreferencesGroup(
             title="Model &amp; Endpoint",
@@ -121,8 +131,86 @@ class PreferencesDialog(Adw.PreferencesDialog):
         page.add(provider_group)
         self.add(page)
 
+    def _build_profile_page(self) -> None:
+        page = Adw.PreferencesPage(
+            name="profile",
+            title="Profile",
+            icon_name="avatar-default-symbolic",
+        )
+
+        identity_group = Adw.PreferencesGroup(
+            title="About You",
+            description=(
+                "Optionally shared with Compose mode so emails and drafts use your "
+                "real name, sign-off, and context naturally."
+            ),
+        )
+
+        self._use_profile_row = Adw.SwitchRow(
+            title="Include profile in Compose",
+            subtitle="Adapt sign-offs and context automatically to tone and EN/FR language",
+            use_markup=False,
+        )
+        self._use_profile_row.set_active(self._config.use_profile_in_compose)
+        identity_group.add(self._use_profile_row)
+
+        self._user_name_row = Adw.EntryRow(title="Full Name")
+        self._user_name_row.set_text(self._config.user_name)
+        identity_group.add(self._user_name_row)
+
+        self._user_role_row = Adw.EntryRow(title="Role / Title (optional)")
+        self._user_role_row.set_text(self._config.user_role)
+        identity_group.add(self._user_role_row)
+
+        self._user_org_row = Adw.EntryRow(title="Organization / Company (optional)")
+        self._user_org_row.set_text(self._config.user_organization)
+        identity_group.add(self._user_org_row)
+
+        self._user_sign_off_row = Adw.EntryRow(title="Preferred Sign-off (optional)")
+        self._user_sign_off_row.set_text(self._config.user_sign_off)
+        self._user_sign_off_row.set_tooltip_text(
+            "Optional closing style hint, e.g. 'Best, Alex' or 'First name only'"
+        )
+        identity_group.add(self._user_sign_off_row)
+
+        page.add(identity_group)
+
+        context_group = Adw.PreferencesGroup(
+            title="Additional Context",
+            description=(
+                "Optional free-text notes for Compose mode (e.g. writing preferences, "
+                "pronouns, team or project background)."
+            ),
+        )
+
+        context_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        context_box.add_css_class("card")
+
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_min_content_height(96)
+        scroller.set_max_content_height(180)
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+
+        self._user_context_view = Gtk.TextView()
+        self._user_context_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        self._user_context_view.set_top_margin(10)
+        self._user_context_view.set_bottom_margin(10)
+        self._user_context_view.set_left_margin(12)
+        self._user_context_view.set_right_margin(12)
+        self._user_context_view.add_css_class("input-editor")
+        self._user_context_buffer = self._user_context_view.get_buffer()
+        self._user_context_buffer.set_text(self._config.user_context)
+
+        scroller.set_child(self._user_context_view)
+        context_box.append(scroller)
+        context_group.add(context_box)
+
+        page.add(context_group)
+        self.add(page)
+
     def _build_behavior_page(self) -> None:
         page = Adw.PreferencesPage(
+            name="behavior",
             title="Shortcut & Behavior",
             icon_name="preferences-desktop-keyboard-shortcuts-symbolic",
         )
@@ -257,6 +345,11 @@ class PreferencesDialog(Adw.PreferencesDialog):
             self._base_url_row.set_text(preset.base_url)
             self._model_row.set_text(preset.default_model)
 
+    def _get_user_context_text(self) -> str:
+        start = self._user_context_buffer.get_start_iter()
+        end = self._user_context_buffer.get_end_iter()
+        return self._user_context_buffer.get_text(start, end, False).strip()
+
     def _collect_config(self) -> AppConfig:
         idx = self._preset_row.get_selected()
         provider_id = (
@@ -272,6 +365,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
             temperature=round(float(self._temp_row.get_value()), 2),
             timeout_seconds=self._config.timeout_seconds,
             default_mode=self._config.default_mode,
+            response_language=self._config.response_language,
             auto_capture_selection=self._capture_row.get_active(),
             auto_run_grammar=self._autorun_row.get_active(),
             auto_paste_on_replace=self._autopaste_row.get_active(),
@@ -279,6 +373,12 @@ class PreferencesDialog(Adw.PreferencesDialog):
             paste_focus_delay_ms=self._config.paste_focus_delay_ms,
             portal_restore_token=self._config.portal_restore_token,
             shortcut_binding=self._binding_row.get_text().strip() or DEFAULT_SHORTCUT,
+            use_profile_in_compose=self._use_profile_row.get_active(),
+            user_name=self._user_name_row.get_text().strip(),
+            user_role=self._user_role_row.get_text().strip(),
+            user_organization=self._user_org_row.get_text().strip(),
+            user_sign_off=self._user_sign_off_row.get_text().strip(),
+            user_context=self._get_user_context_text(),
         )
 
     def _portal_permission_subtitle(self) -> str:

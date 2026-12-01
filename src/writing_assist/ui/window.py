@@ -475,7 +475,31 @@ class WritingAssistWindow(Adw.ApplicationWindow):
             card.append(opt_row)
 
         btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        btn_row.set_halign(Gtk.Align.END)
+        btn_row.set_hexpand(True)
+
+        self._compose_profile_toggle = Gtk.ToggleButton()
+        self._compose_profile_toggle.add_css_class("chip-button")
+        self._compose_profile_toggle.set_valign(Gtk.Align.CENTER)
+        btn_row.append(self._compose_profile_toggle)
+
+        self._compose_profile_setup_btn = Gtk.Button(label="Add profile…")
+        self._compose_profile_setup_btn.add_css_class("flat")
+        self._compose_profile_setup_btn.add_css_class("pill")
+        self._compose_profile_setup_btn.add_css_class("dim-label")
+        self._compose_profile_setup_btn.set_valign(Gtk.Align.CENTER)
+        self._compose_profile_setup_btn.set_tooltip_text(
+            "Add your name and sign-off details in Settings for personalized drafts"
+        )
+        self._compose_profile_setup_btn.connect(
+            "clicked", lambda _b: self.open_preferences(initial_page="profile")
+        )
+        btn_row.append(self._compose_profile_setup_btn)
+
+        self._refresh_compose_profile_controls()
+
+        spacer = Gtk.Box()
+        spacer.set_hexpand(True)
+        btn_row.append(spacer)
 
         clear_btn = Gtk.Button(label="Clear")
         clear_btn.add_css_class("flat")
@@ -490,6 +514,27 @@ class WritingAssistWindow(Adw.ApplicationWindow):
 
         card.append(btn_row)
         return card
+
+    def _refresh_compose_profile_controls(self) -> None:
+        toggle = getattr(self, "_compose_profile_toggle", None)
+        setup_btn = getattr(self, "_compose_profile_setup_btn", None)
+        if toggle is None or setup_btn is None:
+            return
+
+        profile = self._config.get_user_profile()
+        has_details = profile.has_details()
+        toggle.set_visible(has_details)
+        setup_btn.set_visible(not has_details)
+
+        if has_details:
+            short_name = profile.name.split()[0] if profile.name else ""
+            if len(short_name) > 16:
+                short_name = short_name[:15] + "…"
+            toggle.set_label(f"Profile: {short_name}" if short_name else "Use profile")
+            toggle.set_active(bool(self._config.use_profile_in_compose))
+            toggle.set_tooltip_text(
+                "Include your saved profile details in this draft (click to skip for one-off drafts)"
+            )
 
     def _install_shortcuts(self) -> None:
         key_ctrl = Gtk.EventControllerKey()
@@ -856,8 +901,12 @@ class WritingAssistWindow(Adw.ApplicationWindow):
         toast = Adw.Toast(title=message, timeout=2)
         self._toast_overlay.add_toast(toast)
 
-    def open_preferences(self) -> None:
-        dialog = PreferencesDialog(self._config, on_saved=self._on_config_saved)
+    def open_preferences(self, *, initial_page: str | None = None) -> None:
+        dialog = PreferencesDialog(
+            self._config,
+            on_saved=self._on_config_saved,
+            initial_page=initial_page,
+        )
         dialog.present(self)
 
     def _on_config_saved(self, updated: AppConfig) -> None:
@@ -866,6 +915,7 @@ class WritingAssistWindow(Adw.ApplicationWindow):
         self._config = updated
         self._refresh_provider_badge()
         self._refresh_portal_banner()
+        self._refresh_compose_profile_controls()
         self.show_toast("Settings saved")
 
     def _clear_results(self) -> None:
@@ -1275,10 +1325,21 @@ class WritingAssistWindow(Adw.ApplicationWindow):
         subtitle = f"{tone.title()} · {fmt.replace('_', ' ').title()} · {length.title()}"
 
         lang = getattr(self, "_response_language", "auto")
+        toggle = getattr(self, "_compose_profile_toggle", None)
+        include_profile = (
+            bool(toggle.get_active())
+            if toggle is not None and self._config.get_user_profile().has_details()
+            else False
+        )
         self._run_async(
             loading_text="Composing another draft..." if append else "Composing draft...",
             worker=lambda client: client.compose(
-                prompt, tone=tone, fmt=fmt, length=length, language=lang
+                prompt,
+                tone=tone,
+                fmt=fmt,
+                length=length,
+                language=lang,
+                include_profile=include_profile,
             ),
             on_success=lambda draft: self._render_compose(
                 draft, subtitle, append=append

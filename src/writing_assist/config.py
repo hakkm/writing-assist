@@ -86,6 +86,30 @@ PROVIDER_PRESETS: dict[str, ProviderPreset] = {
 DEFAULT_SHORTCUT = "<Super><Shift>w"
 
 
+@dataclass(frozen=True)
+class UserProfile:
+    """User details optionally shared with Compose mode for personalized drafts."""
+
+    name: str = ""
+    role: str = ""
+    organization: str = ""
+    sign_off: str = ""
+    context: str = ""
+
+    def has_details(self) -> bool:
+        """Return True when at least one profile field contains non-whitespace text."""
+        return any(
+            value.strip()
+            for value in (
+                self.name,
+                self.role,
+                self.organization,
+                self.sign_off,
+                self.context,
+            )
+        )
+
+
 @dataclass
 class AppConfig:
     """Persistent user configuration for Writing Assist."""
@@ -105,6 +129,22 @@ class AppConfig:
     paste_focus_delay_ms: int = 220
     portal_restore_token: str = ""
     shortcut_binding: str = DEFAULT_SHORTCUT
+    use_profile_in_compose: bool = True
+    user_name: str = ""
+    user_role: str = ""
+    user_organization: str = ""
+    user_sign_off: str = ""
+    user_context: str = ""
+
+    def get_user_profile(self) -> UserProfile:
+        """Return the configured UserProfile with whitespace trimmed."""
+        return UserProfile(
+            name=self.user_name.strip(),
+            role=self.user_role.strip(),
+            organization=self.user_organization.strip(),
+            sign_off=self.user_sign_off.strip(),
+            context=self.user_context.strip(),
+        )
 
     def get_preset(self) -> ProviderPreset:
         """Return the matching ProviderPreset, falling back to custom."""

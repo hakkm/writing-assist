@@ -1,21 +1,25 @@
 {
   "schema_version": 1,
-  "active_task_id": null,
+  "active_task_id": "T-016",
   "touched_files": [
-    "src/writing_assist/clipboard.py",
-    "src/writing_assist/ui/app.py",
-    "src/writing_assist/ui/window.py",
-    "scripts/e2e_replace_test.py",
-    "tests/test_capture_replace.py",
     "task_board.json",
-    "agent_state.json"
+    "agent_state.json",
+    "src/writing_assist/config.py",
+    "src/writing_assist/prompts.py",
+    "src/writing_assist/ai_client.py",
+    "src/writing_assist/ui/preferences.py",
+    "src/writing_assist/ui/window.py",
+    "tests/test_config.py",
+    "tests/test_prompts.py",
+    "tests/test_ai_client.py",
+    "tests/test_user_profile_ui.py"
   ],
   "assumptions": [
-    "Every shortcut trigger should always load the fresh output of `wl-paste --primary --no-newline` directly into the editor (falling back to `wl-paste --no-newline` if primary is empty, or clearing stale text if both are empty).",
-    "Passing `--text=...` / `--mode=...` / `--source=...` via equals-sign syntax prevents GLib GOptionContext from misparsing selections starting with `-` or `--`.",
-    "Removing the `already_active` skip ensures re-triggering the shortcut always refreshes the editor even if the daemon window was still visible or GTK4 had not yet cleared is_active().",
-    "No new runtime dependencies were added."
+    "Single hybrid user profile stored in AppConfig (user_name, user_role, user_organization, user_sign_off, user_context, use_profile_in_compose).",
+    "User profile is injected into all Compose formats (email, standard, social_post, comment) via LLM-guided system instructions that adapt sign-offs to tone and EN/FR language and defer when the prompt explicitly writes on behalf of someone else.",
+    "Empty profile fields inject nothing into prompts (zero token overhead).",
+    "PreferencesDialog._collect_config() also preserves response_language when saving."
   ],
   "blockers": [],
-  "next_action": "T-014 complete: identical input keeps existing result and skips re-prompting. Ready for user verification."
+  "next_action": "T-016 implemented and verified; ready for manual check in Settings -> Profile and Compose mode, then commit."
 }

@@ -8,7 +8,13 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from writing_assist.config import PROVIDER_PRESETS, AppConfig, load_config, save_config
+from writing_assist.config import (
+    PROVIDER_PRESETS,
+    AppConfig,
+    UserProfile,
+    load_config,
+    save_config,
+)
 
 
 class ConfigTests(unittest.TestCase):
@@ -58,6 +64,45 @@ class ConfigTests(unittest.TestCase):
         cfg.apply_preset("ollama")
         with patch.dict(os.environ, {}, clear=True):
             self.assertIsNone(cfg.validate_ready())
+
+    def test_user_profile_roundtrip_and_trimming(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            original = AppConfig(
+                use_profile_in_compose=False,
+                user_name="  Alex Khabir ",
+                user_role=" Staff Engineer ",
+                user_organization=" Acme Corp ",
+                user_sign_off=" Best, Alex ",
+                user_context=" Keep emails concise. ",
+            )
+            save_config(original, path)
+            loaded = load_config(path)
+            self.assertEqual(loaded, original)
+            profile = loaded.get_user_profile()
+            self.assertEqual(
+                profile,
+                UserProfile(
+                    name="Alex Khabir",
+                    role="Staff Engineer",
+                    organization="Acme Corp",
+                    sign_off="Best, Alex",
+                    context="Keep emails concise.",
+                ),
+            )
+            self.assertTrue(profile.has_details())
+
+    def test_empty_user_profile_has_no_details(self) -> None:
+        cfg = AppConfig(user_name="   ", user_context="\n\t")
+        self.assertFalse(cfg.get_user_profile().has_details())
+
+    def test_legacy_config_without_profile_fields_loads_defaults(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            path.write_text('{"provider": "ollama", "model": "llama3.2"}\n', encoding="utf-8")
+            loaded = load_config(path)
+            self.assertTrue(loaded.use_profile_in_compose)
+            self.assertFalse(loaded.get_user_profile().has_details())
 
 
 if __name__ == "__main__":

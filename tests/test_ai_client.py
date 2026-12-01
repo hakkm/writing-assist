@@ -76,6 +76,31 @@ class AIClientTests(unittest.TestCase):
         )
         self.assertEqual(_extract_error_detail("Bad Gateway"), "Bad Gateway")
 
+    def test_compose_includes_or_skips_profile_based_on_flag(self) -> None:
+        cfg = AppConfig(
+            use_profile_in_compose=True,
+            user_name="Alex Khabir",
+            user_role="Engineer",
+        )
+        cfg.apply_preset("ollama")
+        client = AIClient(cfg)
+        captured_payloads: list[dict] = []
+
+        def fake_post(_url: str, payload: dict) -> dict:
+            captured_payloads.append(payload)
+            return {"choices": [{"message": {"content": "Draft body"}}]}
+
+        with patch.object(client, "_post_json", side_effect=fake_post):
+            client.compose("Write an email", fmt="email")
+            client.compose("Write an email", fmt="email", include_profile=False)
+            client.check_grammar("Ths is a test.")
+            client.summarize("Some long text.")
+
+        self.assertIn("Alex Khabir", captured_payloads[0]["messages"][0]["content"])
+        self.assertNotIn("Alex Khabir", captured_payloads[1]["messages"][0]["content"])
+        self.assertNotIn("Alex Khabir", captured_payloads[2]["messages"][0]["content"])
+        self.assertNotIn("Alex Khabir", captured_payloads[3]["messages"][0]["content"])
+
 
 if __name__ == "__main__":
     unittest.main()

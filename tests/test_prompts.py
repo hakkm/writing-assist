@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import unittest
 
+from writing_assist.config import UserProfile
 from writing_assist.prompts import (
     build_all_styles_messages,
     build_compose_messages,
@@ -71,6 +72,47 @@ class PromptsTests(unittest.TestCase):
 
     def test_parse_plain_response_strips_code_fence(self) -> None:
         self.assertEqual(parse_plain_response("```text\nHello there\n```"), "Hello there")
+
+    def test_compose_empty_profile_injects_nothing(self) -> None:
+        without_profile = build_compose_messages("ask for friday off", fmt="email")
+        with_empty = build_compose_messages(
+            "ask for friday off", fmt="email", user_profile=UserProfile()
+        )
+        self.assertEqual(without_profile, with_empty)
+        self.assertNotIn("Sender / author profile", with_empty[0]["content"])
+
+    def test_compose_email_includes_user_profile_and_signoff_guidance(self) -> None:
+        profile = UserProfile(
+            name="Alex Khabir",
+            role="Engineering Manager",
+            organization="Acme",
+            sign_off="Best, Alex",
+            context="Prefer concise, direct phrasing.",
+        )
+        msgs = build_compose_messages(
+            "request friday off",
+            tone="professional",
+            fmt="email",
+            language="fr",
+            user_profile=profile,
+        )
+        system = msgs[0]["content"]
+        self.assertIn("Sender / author profile:", system)
+        self.assertIn("- Name: Alex Khabir", system)
+        self.assertIn("- Role / Title: Engineering Manager", system)
+        self.assertIn("- Organization: Acme", system)
+        self.assertIn("- Preferred sign-off: Best, Alex", system)
+        self.assertIn("- Additional context: Prefer concise, direct phrasing.", system)
+        self.assertIn("[Your Name]", system)
+        self.assertIn("on behalf of someone else", system)
+
+    def test_compose_non_email_formats_include_profile_without_forcing_signature(self) -> None:
+        profile = UserProfile(name="Alex Khabir", role="Designer")
+        for fmt in ("standard", "social_post", "comment"):
+            msgs = build_compose_messages("announce launch", fmt=fmt, user_profile=profile)
+            system = msgs[0]["content"]
+            self.assertIn("- Name: Alex Khabir", system)
+            self.assertIn("do not force an email signature", system)
 
 
 if __name__ == "__main__":

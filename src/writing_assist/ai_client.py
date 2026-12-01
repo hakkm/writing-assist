@@ -221,8 +221,15 @@ class AIClient:
         fmt: str = "standard",
         length: str = "medium",
         language: str | None = None,
+        include_profile: bool | None = None,
     ) -> str:
         """Run Mode 4: Compose."""
+        use_profile = (
+            bool(getattr(self.config, "use_profile_in_compose", True))
+            if include_profile is None
+            else bool(include_profile)
+        )
+        profile = self.config.get_user_profile() if use_profile else None
         raw = self.chat(
             build_compose_messages(
                 prompt,
@@ -230,6 +237,7 @@ class AIClient:
                 fmt=fmt,
                 length=length,
                 language=self._resolve_language(language),
+                user_profile=profile,
             )
         )
         return parse_plain_response(raw)

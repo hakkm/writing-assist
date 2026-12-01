@@ -7,6 +7,8 @@ import json
 import re
 from typing import Any
 
+from writing_assist.config import UserProfile
+
 # Mode identifiers matching Galaxy AI Writing Assist
 MODES: tuple[tuple[str, str, str], ...] = (
     ("grammar", "Spelling & Grammar", "Fix typos, grammar, and punctuation"),
@@ -195,12 +197,51 @@ def build_summarize_messages(
     ]
 
 
+def _user_profile_instruction(user_profile: UserProfile | None, *, fmt: str) -> str:
+    """Format user profile details as LLM-guided instructions for Compose mode."""
+    if user_profile is None or not user_profile.has_details():
+        return ""
+
+    details: list[str] = []
+    if user_profile.name.strip():
+        details.append(f"- Name: {user_profile.name.strip()}")
+    if user_profile.role.strip():
+        details.append(f"- Role / Title: {user_profile.role.strip()}")
+    if user_profile.organization.strip():
+        details.append(f"- Organization: {user_profile.organization.strip()}")
+    if user_profile.sign_off.strip():
+        details.append(f"- Preferred sign-off: {user_profile.sign_off.strip()}")
+    if user_profile.context.strip():
+        details.append(f"- Additional context: {user_profile.context.strip()}")
+
+    if fmt == "email":
+        guidance = (
+            "Use these sender details naturally when relevant, especially for the email "
+            "sign-off at the bottom (do not leave placeholders like [Your Name] when the "
+            "sender's name is provided). Adapt the sign-off to the requested tone and "
+            "output language, and include role or organization only when fitting. "
+            "If the user's request explicitly writes on behalf of someone else, follow "
+            "the request instead."
+        )
+    else:
+        guidance = (
+            "Use these author details only when naturally relevant to the draft (do not "
+            "force an email signature into casual posts or comments). Adapt to the "
+            "requested tone and output language, and if the user's request explicitly "
+            "writes on behalf of someone else, follow the request instead."
+        )
+
+    lines = "\n".join(details)
+    return f"Sender / author profile:\n{lines}\n{guidance}"
+
+
 def build_compose_messages(
     prompt: str,
     tone: str = "standard",
     fmt: str = "standard",
     length: str = "medium",
     language: str = "auto",
+    user_profile: UserProfile | None = None,
 ) -> list[dict[str, str]]:
     """Build chat messages for Compose mode."""
     length_guide = {
@@ -218,6 +259,7 @@ def build_compose_messages(
         language,
         default_rule="Match the language of the user's request.",
     )
+    profile_block = _user_profile_instruction(user_profile, fmt=fmt)
     system = (
         "You are a composition assistant identical to Samsung Galaxy AI's Composer feature.\n"
         f"Tone: {tone}.\n"
@@ -225,6 +267,8 @@ def build_compose_messages(
         f"Length: {length_guide.get(length, length_guide['medium'])}\n"
         f"{lang_rule} Output ONLY the drafted text with no preamble."
     )
+    if profile_block:
+        system = f"{system}\n\n{profile_block}"
     return [
         {"role": "system", "content": system},
         {"role": "user", "content": prompt},
