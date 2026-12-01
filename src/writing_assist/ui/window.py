@@ -174,11 +174,6 @@ class WritingAssistWindow(Adw.ApplicationWindow):
         settings_btn.connect("clicked", lambda _b: self.open_preferences())
         header.pack_end(settings_btn)
 
-        grab_btn = Gtk.Button(icon_name="edit-paste-symbolic")
-        grab_btn.set_tooltip_text("Grab selected text / clipboard")
-        grab_btn.connect("clicked", lambda _b: self.refresh_from_selection(show_toast=True))
-        header.pack_end(grab_btn)
-
         header.pack_end(self._build_language_switcher())
         return header
 

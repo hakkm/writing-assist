@@ -1,23 +1,15 @@
 {
   "schema_version": 1,
-  "active_task_id": "T-021",
+  "active_task_id": "T-022",
   "touched_files": [
-    "src/writing_assist/__main__.py",
-    "src/writing_assist/clipboard.py",
-    "src/writing_assist/portal_paste.py",
-    "src/writing_assist/ui/widgets.py",
-    "src/writing_assist/ui/app.py",
-    "src/writing_assist/ui/preferences.py",
     "src/writing_assist/ui/window.py",
     "task_board.json",
     "agent_state.json",
-    "outputs/verification/T-019.json",
-    "outputs/verification/T-020.json",
-    "outputs/verification/T-021.json"
+    "outputs/verification/T-022.json"
   ],
   "assumptions": [
-    "Preserve all public APIs and runtime behavior across __main__.py, clipboard.py, portal_paste.py, widgets.py, app.py, preferences.py, and window.py while resolving all 25 ruff lint/complexity violations."
+    "Keep AssistantWindow.refresh_from_selection intact (referenced by tests/test_capture_replace.py) and only remove the header bar grab_btn (edit-paste-symbolic) widget."
   ],
   "blockers": [],
-  "next_action": "T-019, T-020, and T-021 complete and verified; ready for next task."
+  "next_action": "T-022 complete and verified; ready for next task."
 }
