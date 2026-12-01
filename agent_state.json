@@ -1,25 +1,18 @@
 {
   "schema_version": 1,
-  "active_task_id": "T-016",
+  "active_task_id": "T-018",
   "touched_files": [
+    "src/writing_assist/ui/widgets.py",
+    "src/writing_assist/assets/style.css",
+    "tests/test_response_chooser.py",
     "task_board.json",
-    "agent_state.json",
-    "src/writing_assist/config.py",
-    "src/writing_assist/prompts.py",
-    "src/writing_assist/ai_client.py",
-    "src/writing_assist/ui/preferences.py",
-    "src/writing_assist/ui/window.py",
-    "tests/test_config.py",
-    "tests/test_prompts.py",
-    "tests/test_ai_client.py",
-    "tests/test_user_profile_ui.py"
+    "agent_state.json"
   ],
   "assumptions": [
-    "Single hybrid user profile stored in AppConfig (user_name, user_role, user_organization, user_sign_off, user_context, use_profile_in_compose).",
-    "User profile is injected into all Compose formats (email, standard, social_post, comment) via LLM-guided system instructions that adapt sign-offs to tone and EN/FR language and defer when the prompt explicitly writes on behalf of someone else.",
-    "Empty profile fields inject nothing into prompts (zero token overhead).",
-    "PreferencesDialog._collect_config() also preserves response_language when saving."
+    "Replace the inline vertical bullet list below the diff/result body with a clickable 'N fixes' MenuButton + Gtk.Popover in the ResponseChooser header.",
+    "Hide the static subtitle pill when it duplicates the fixes count label (e.g. '7 fixes') so the header stays uncluttered.",
+    "Set explicit 380px width on the popover content box so GTK4 does not collapse it under hscrollbar_policy=NEVER, and show all grammar changes inside the scrollable popover."
   ],
   "blockers": [],
-  "next_action": "T-016 implemented and verified; ready for manual check in Settings -> Profile and Compose mode, then commit."
+  "next_action": "T-018 complete, visually confirmed by user, and committed."
 }

@@ -299,6 +299,59 @@ class ResponseChooserTests(unittest.TestCase):
         chooser.select_index(1)
         self.assertEqual(vadj.get_value(), 0.0)
 
+    def test_grammar_changes_render_in_header_popover_without_inflating_card(self) -> None:
+        changes = [f"Fix description {i}" for i in range(1, 9)]
+        chooser = ResponseChooser(
+            [
+                ResponseOption(
+                    "grammar-1",
+                    "Corrected",
+                    "You have stated task_board T16 is already taken.",
+                    subtitle="8 fixes",
+                    original_text="you have state task_barod T16 is already taken.",
+                    changes=changes,
+                    show_diff_by_default=True,
+                ),
+                ResponseOption(
+                    "style-1",
+                    "Professional",
+                    "Task board T16 is already assigned.",
+                    subtitle="Professional · Email",
+                    original_text="you have state task_barod T16 is already taken.",
+                    changes=None,
+                ),
+            ],
+            on_copy=lambda _t: None,
+            on_replace=lambda _t: None,
+        )
+
+        # Fixes pill button is shown, static duplicate subtitle pill is hidden
+        self.assertTrue(chooser._changes_btn.get_visible())
+        self.assertEqual(chooser._changes_btn_lbl.get_text(), "8 fixes")
+        self.assertFalse(chooser._stage_subtitle_lbl.get_visible())
+        self.assertEqual(chooser._changes_popover_title.get_text(), "Corrections (8)")
+
+        # All 8 items are present inside the popover (no 6-item truncation)
+        count = 0
+        child = chooser._changes_box.get_first_child()
+        while child is not None:
+            count += 1
+            child = child.get_next_sibling()
+        self.assertEqual(count, 8)
+
+        # Changes box lives in the popover, not directly in the deck card
+        self.assertNotEqual(chooser._changes_box.get_parent(), chooser._deck_card)
+
+        # Popover content has a comfortable readable width (doesn't collapse to title width)
+        popover_w = chooser._changes_popover.get_child().measure(Gtk.Orientation.HORIZONTAL, -1)
+        self.assertGreaterEqual(popover_w.natural, 360)
+
+        # Switching to an option without changes hides the fixes button and shows its subtitle
+        chooser.select_index(1)
+        self.assertFalse(chooser._changes_btn.get_visible())
+        self.assertTrue(chooser._stage_subtitle_lbl.get_visible())
+        self.assertEqual(chooser._stage_subtitle_lbl.get_text(), "Professional · Email")
+
 
 if __name__ == "__main__":
     unittest.main()

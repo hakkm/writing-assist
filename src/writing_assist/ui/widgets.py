@@ -485,6 +485,48 @@ class ResponseChooser(Gtk.Box):
         self._stage_subtitle_lbl.set_max_width_chars(32)
         header.append(self._stage_subtitle_lbl)
 
+        # Interactive fixes pill + popover (replaces tall inline bullet list)
+        self._changes_btn = Gtk.MenuButton()
+        self._changes_btn.add_css_class("fixes-pill")
+        self._changes_btn.add_css_class("flat")
+        self._changes_btn.set_tooltip_text("View correction details")
+        self._changes_btn.set_visible(False)
+
+        changes_btn_inner = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        self._changes_btn_lbl = Gtk.Label()
+        changes_btn_inner.append(self._changes_btn_lbl)
+        changes_chevron = Gtk.Image.new_from_icon_name("pan-down-symbolic")
+        changes_chevron.set_pixel_size(12)
+        changes_btn_inner.append(changes_chevron)
+        self._changes_btn.set_child(changes_btn_inner)
+
+        self._changes_popover = Gtk.Popover()
+        self._changes_popover.add_css_class("changes-popover")
+        self._changes_popover.set_has_arrow(True)
+        self._changes_popover.set_autohide(True)
+
+        popover_content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        popover_content.add_css_class("changes-popover-content")
+        popover_content.set_size_request(380, -1)
+        self._changes_popover_title = Gtk.Label(xalign=0.0)
+        self._changes_popover_title.add_css_class("caption-heading")
+        self._changes_popover_title.add_css_class("dim-label")
+        popover_content.append(self._changes_popover_title)
+
+        self._changes_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self._changes_box.set_margin_end(10)
+        self._changes_scroller = Gtk.ScrolledWindow()
+        self._changes_scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self._changes_scroller.set_propagate_natural_width(False)
+        self._changes_scroller.set_propagate_natural_height(True)
+        self._changes_scroller.set_max_content_height(260)
+        self._changes_scroller.set_child(self._changes_box)
+        popover_content.append(self._changes_scroller)
+
+        self._changes_popover.set_child(popover_content)
+        self._changes_btn.set_popover(self._changes_popover)
+        header.append(self._changes_btn)
+
         self._delta_lbl = Gtk.Label()
         self._delta_lbl.add_css_class("delta-pill")
         header.append(self._delta_lbl)
@@ -556,10 +598,6 @@ class ResponseChooser(Gtk.Box):
         self._body_stack.add_named(self._edit_scroller, "edit")
 
         card.append(self._body_stack)
-
-        # Optional grammar changes list
-        self._changes_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        card.append(self._changes_box)
 
         return card
 
@@ -747,7 +785,12 @@ class ResponseChooser(Gtk.Box):
             return
 
         self._stage_title_lbl.set_text(opt.label)
-        if opt.subtitle:
+        fixes_label = (
+            f"{len(opt.changes)} fix{'es' if len(opt.changes) != 1 else ''}"
+            if opt.changes
+            else None
+        )
+        if opt.subtitle and opt.subtitle != fixes_label:
             self._stage_subtitle_lbl.set_text(opt.subtitle)
             self._stage_subtitle_lbl.set_visible(True)
         else:
@@ -791,18 +834,29 @@ class ResponseChooser(Gtk.Box):
             if vadj is not None:
                 vadj.set_value(0.0)
 
-        # Update grammar change bullets
+        # Update grammar change bullets inside the header popover
         self._clear_box(self._changes_box)
-        if opt.changes:
-            for item in opt.changes[:6]:
+        if opt.changes and fixes_label is not None:
+            self._changes_btn_lbl.set_text(fixes_label)
+            self._changes_popover_title.set_text(f"Corrections ({len(opt.changes)})")
+            for item in opt.changes:
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+                dot = Gtk.Label(label="•", valign=Gtk.Align.START)
+                dot.add_css_class("change-bullet")
+                row.append(dot)
                 bullet = _make_wrapping_label(
-                    f"• {item}",
-                    css_classes=("change-item", "dim-label"),
+                    item,
+                    css_classes=("change-item",),
                 )
-                self._changes_box.append(bullet)
-            self._changes_box.set_visible(True)
+                row.append(bullet)
+                self._changes_box.append(row)
+            vadj = self._changes_scroller.get_vadjustment()
+            if vadj is not None:
+                vadj.set_value(0.0)
+            self._changes_btn.set_visible(True)
         else:
-            self._changes_box.set_visible(False)
+            self._changes_popover.popdown()
+            self._changes_btn.set_visible(False)
 
         if notify and self._on_selection_changed is not None:
             self._on_selection_changed(opt.text)

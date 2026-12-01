@@ -71,6 +71,35 @@
   font-weight: 600;
 }
 
+menubutton.fixes-pill > button {
+  background-color: alpha(@accent_bg_color, 0.14);
+  color: @accent_color;
+  border-radius: 999px;
+  padding: 2px 9px;
+  min-height: 22px;
+  min-width: 0;
+  font-size: 0.78em;
+  font-weight: 600;
+  border: 1px solid transparent;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+menubutton.fixes-pill > button:hover,
+menubutton.fixes-pill > button:checked {
+  background-color: alpha(@accent_bg_color, 0.24);
+  border-color: alpha(@accent_bg_color, 0.45);
+}
+
+.changes-popover-content {
+  padding: 4px 6px;
+}
+
+.change-bullet {
+  color: @accent_color;
+  font-weight: 700;
+  font-size: 0.9em;
+}
+
 .chip-button {
   border-radius: 999px;
   padding: 4px 12px;
@@ -102,8 +131,8 @@
 }
 
 .change-item {
-  font-size: 0.86em;
-  opacity: 0.85;
+  font-size: 0.88em;
+  line-height: 1.35;
 }
 
 .error-card {

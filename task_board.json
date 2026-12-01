@@ -1,150 +1,5 @@
 [
   {
-    "id": "T-001",
-    "goal": "Implement early pre-GTK selection capture with CaptureContext metadata (source, had_active_selection, previous_clipboard), GTK primary-clipboard fallback, and self-capture guard when re-triggering an active window.",
-    "owner": "builder",
-    "acceptance": [
-      "PYTHONPATH=src python3 -m unittest discover -s tests -v",
-      "python3 scripts/verify_agent.py T-001"
-    ],
-    "status": "done"
-  },
-  {
-    "id": "T-002",
-    "goal": "Harden the in-place replacement pipeline: prevent Ctrl+Shift+Enter modifier collisions, write clipboard before hiding the window, add configurable focus-return delay, and optionally restore the previous clipboard after paste.",
-    "owner": "builder",
-    "acceptance": [
-      "PYTHONPATH=src python3 -m unittest discover -s tests -v",
-      "python3 scripts/verify_agent.py T-002"
-    ],
-    "status": "done"
-  },
-  {
-    "id": "T-003",
-    "goal": "Harden xdg-desktop-portal RemoteDesktop lifecycle (rotating restore_token persistence, stale-token retry, clear error states) and add a proactive one-time authorization banner in the popup window before Replace is clicked.",
-    "owner": "builder",
-    "acceptance": [
-      "PYTHONPATH=src python3 -m unittest discover -s tests -v",
-      "python3 scripts/verify_agent.py T-003"
-    ],
-    "status": "done"
-  },
-  {
-    "id": "T-004",
-    "goal": "Independent rubric review of core capture, replace, and portal tasks (T-001 through T-003): audit scope contracts, assumptions, verification receipts, and edge cases; produce outputs/review/T-004.json (total >= 7, no zeros) and handoff packet.",
-    "owner": "reviewer",
-    "acceptance": [
-      "outputs/review/T-004.json exists with total >= 7 and no zero dimension scores",
-      "python3 scripts/verify_agent.py T-004",
-      "python3 scripts/generate_handoff.py T-004"
-    ],
-    "status": "done"
-  },
-  {
-    "id": "T-005",
-    "goal": "Improve Replace UI ergonomics: switch Replace/Insert label based on whether an active selection was captured, support direct Replace from the Input Text editor, and surface clear clipboard-fallback feedback on failure or cancel.",
-    "owner": "builder",
-    "acceptance": [
-      "PYTHONPATH=src python3 -m unittest discover -s tests -v",
-      "python3 scripts/verify_agent.py T-005"
-    ],
-    "status": "done"
-  },
-  {
-    "id": "T-006",
-    "goal": "Support warm --daemon shortcut integration so global shortcut activation opens near-instantly and forwards pre-captured text cleanly, and add comprehensive unit tests for the capture and replace pipeline.",
-    "owner": "builder",
-    "acceptance": [
-      "PYTHONPATH=src python3 -m unittest discover -s tests -v",
-      "python3 scripts/verify_agent.py T-006"
-    ],
-    "status": "done"
-  },
-  {
-    "id": "T-007",
-    "goal": "Independent rubric review of UI ergonomics, daemon shortcut integration, and test suite (T-005 through T-006): audit scope contracts, assumptions, verification receipts, and handoff readiness; produce outputs/review/T-007.json (total >= 7, no zeros) and handoff packet.",
-    "owner": "reviewer",
-    "acceptance": [
-      "outputs/review/T-007.json exists with total >= 7 and no zero dimension scores",
-      "python3 scripts/verify_agent.py T-007",
-      "python3 scripts/generate_handoff.py T-007"
-    ],
-    "status": "done"
-  },
-  {
-    "id": "T-008",
-    "goal": "Manual E2E verification on Ubuntu GNOME Wayland across a native GTK4 app, browser, and VS Code covering mouse/keyboard selection capture, Replace button vs Ctrl+Shift+Enter, first-time portal authorization, and saved restore_token reuse.",
-    "owner": "human",
-    "acceptance": [
-      "Manual E2E pass on GNOME Wayland across GTK4 editor, browser, and VS Code",
-      "First-time portal permission and subsequent silent restore_token replace verified"
-    ],
-    "status": "done"
-  },
-  {
-    "id": "T-009",
-    "goal": "Build an automated GTK4/Wayland multi-run E2E feedback harness (scripts/e2e_replace_test.py) that tests 3 consecutive select->shortcut->capture->Replace runs in --daemon mode and integrate it into AGENTS.md and docs/agent-rules.md.",
-    "owner": "builder",
-    "acceptance": [
-      "env PYTHONPATH=src python3 -m unittest discover -s tests -v",
-      "python3 scripts/verify_agent.py T-009"
-    ],
-    "status": "done"
-  },
-  {
-    "id": "T-010",
-    "goal": "Reproduce and fix the 2nd-invocation selection capture reliability/latency bug in --daemon mode, verified by passing 3/3 consecutive real E2E runs via scripts/e2e_replace_test.py and all unit tests.",
-    "owner": "builder",
-    "acceptance": [
-      "env PYTHONPATH=src python3 -m unittest discover -s tests -v",
-      "env PYTHONPATH=src python3 scripts/e2e_replace_test.py",
-      "python3 scripts/verify_agent.py T-010"
-    ],
-    "status": "done"
-  },
-  {
-    "id": "T-011",
-    "goal": "Independent rubric review of T-009 and T-010 (E2E harness, workbench integration, and 2nd-run capture fix) producing outputs/review/T-011.json (total >= 7, no zeros) and handoff packet.",
-    "owner": "reviewer",
-    "acceptance": [
-      "outputs/review/T-011.json exists with total >= 7 and no zero dimension scores",
-      "python3 scripts/verify_agent.py T-011",
-      "python3 scripts/generate_handoff.py T-011"
-    ],
-    "status": "done"
-  },
-  {
-    "id": "T-012",
-    "goal": "Always populate the editor from fresh `wl-paste --primary --no-newline` on every shortcut trigger: remove the stale-text `already_active` skip, use `--text=...` so leading-hyphen selections are never dropped by GOption, clear stale text if capture is empty, and verify with unit tests + real multi-run E2E (including leading-hyphen text and re-triggering while visible).",
-    "owner": "builder",
-    "acceptance": [
-      "env PYTHONPATH=src python3 -m unittest discover -s tests -v",
-      "env PYTHONPATH=src python3 scripts/e2e_replace_test.py"
-    ],
-    "status": "done"
-  },
-  {
-    "id": "T-013",
-    "goal": "Independent rubric review of T-012 producing outputs/review/T-013.json (total >= 7, no zeros) and handoff packet.",
-    "owner": "reviewer",
-    "acceptance": [
-      "outputs/review/T-013.json exists with total >= 7 and no zero dimension scores",
-      "python3 scripts/verify_agent.py T-013",
-      "python3 scripts/generate_handoff.py T-013"
-    ],
-    "status": "done"
-  },
-  {
-    "id": "T-014",
-    "goal": "Preserve existing AI results and skip re-prompting when re-triggered with the exact same input text, while still clearing stale results and updating when input text changes.",
-    "owner": "builder",
-    "acceptance": [
-      "env PYTHONPATH=src python3 -m unittest discover -s tests -v",
-      "env PYTHONPATH=src python3 scripts/e2e_replace_test.py"
-    ],
-    "status": "done"
-  },
-  {
     "id": "T-015",
     "goal": "Enforce mandatory task creation, feedback-logged acceptance runs, and verification receipts in docs/agent-rules.md so post-commit handoff generation never fails on ad-hoc edits.",
     "owner": "builder",
@@ -161,6 +16,26 @@
     "acceptance": [
       "env PYTHONPATH=src python3 -m unittest discover -s tests -v",
       "python3 scripts/verify_agent.py T-016"
+    ],
+    "status": "done"
+  },
+  {
+    "id": "T-017",
+    "goal": "Add scripts/compact_task_board.py (hot board + append-only cold archive) and a board_size startup probe in scripts/init_agent.py so bloated task_board.json is surfaced immediately on session init.",
+    "owner": "builder",
+    "acceptance": [
+      "env PYTHONPATH=src python3 -m unittest discover -s tests -v",
+      "python3 scripts/verify_agent.py T-017"
+    ],
+    "status": "done"
+  },
+  {
+    "id": "T-018",
+    "goal": "Replace the tall inline grammar correction bullet list in ResponseChooser with a compact clickable 'N fixes' pill popover in the card header so the diff and corrected text get full vertical space.",
+    "owner": "builder",
+    "acceptance": [
+      "env PYTHONPATH=src python3 -m unittest discover -s tests -v",
+      "python3 scripts/verify_agent.py T-018"
     ],
     "status": "done"
   }
