@@ -5,6 +5,7 @@ from __future__ import annotations
 from contextlib import redirect_stderr, redirect_stdout
 import importlib.util
 import io
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -78,6 +79,37 @@ class InitAgentTests(unittest.TestCase):
                 code = init_agent.main()
             self.assertEqual(code, 1)
             self.assertTrue(report.exists())
+
+    def test_board_size_passes_when_within_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            board = Path(tmp) / "task_board.json"
+            board.write_text(
+                json.dumps(
+                    [
+                        {"id": "T-001", "status": "done"},
+                        {"id": "T-002", "status": "done"},
+                        {"id": "T-003", "status": "in_progress"},
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            with patch.object(init_agent, "BOARD_PATH", board):
+                name, status, detail = init_agent._probe_task_board()
+        self.assertEqual(name, "board_size")
+        self.assertEqual(status, "pass")
+        self.assertIn("1 active, 2 done", detail)
+
+    def test_board_size_warns_when_done_tasks_exceed_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            board = Path(tmp) / "task_board.json"
+            rows = [{"id": f"T-{i:03d}", "status": "done"} for i in range(1, 8)]
+            board.write_text(json.dumps(rows), encoding="utf-8")
+            with patch.object(init_agent, "BOARD_PATH", board):
+                name, status, detail = init_agent._probe_task_board()
+        self.assertEqual(name, "board_size")
+        self.assertEqual(status, "warn")
+        self.assertIn("7 done tasks", detail)
+        self.assertIn("compact_task_board.py", detail)
 
 
 if __name__ == "__main__":

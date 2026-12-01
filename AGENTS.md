@@ -24,6 +24,7 @@ This checks the Python runtime, dependencies, GTK4/Libadwaita bindings, and an a
 - Startup probe: [`scripts/init_agent.py`](scripts/init_agent.py)
 - Verification gate: [`scripts/verify_agent.py`](scripts/verify_agent.py)
 - Handoff generator: [`scripts/generate_handoff.py`](scripts/generate_handoff.py)
+- Task board compactor: [`scripts/compact_task_board.py`](scripts/compact_task_board.py)
 - Schemas: [`schemas/`](schemas/)
 
 ## Verification

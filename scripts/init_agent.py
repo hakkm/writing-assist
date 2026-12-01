@@ -20,10 +20,12 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 REPORT_PATH = ROOT / "init_report.json"
 STATE_PATH = ROOT / "agent_state.json"
+BOARD_PATH = ROOT / "task_board.json"
 REQUIRED_PYTHON = (3, 10)
 REQUIRED_DEPS = ["httpx"]
 TEST_COMMAND = os.environ.get("WORKBENCH_TEST_COMMAND", "python3")
 FRESH_SECONDS = 24 * 60 * 60
+MAX_DONE_TASKS = 5
 
 
 def _probe_runtime() -> tuple[str, str, str]:
@@ -111,6 +113,27 @@ def _probe_state() -> tuple[str, str, str]:
     return ("state_freshness", "pass", f"agent_state.json is {int(age)}s old")
 
 
+def _probe_task_board() -> tuple[str, str, str]:
+    if not BOARD_PATH.exists():
+        return ("board_size", "warn", "no task_board.json yet")
+    try:
+        tasks = json.loads(BOARD_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return ("board_size", "warn", f"unreadable task_board.json ({exc})")
+    if not isinstance(tasks, list):
+        return ("board_size", "warn", "task_board.json is not a JSON list")
+
+    done_count = sum(1 for row in tasks if isinstance(row, dict) and row.get("status") == "done")
+    active_count = len(tasks) - done_count
+    if done_count > MAX_DONE_TASKS:
+        return (
+            "board_size",
+            "warn",
+            f"{done_count} done tasks in task_board.json (max {MAX_DONE_TASKS}); run python3 scripts/compact_task_board.py",
+        )
+    return ("board_size", "pass", f"{active_count} active, {done_count} done tasks")
+
+
 def run_probes() -> list[tuple[str, str, str]]:
     return [
         _probe_runtime(),
@@ -119,6 +142,7 @@ def run_probes() -> list[tuple[str, str, str]]:
         _probe_gui_display(),
         _probe_test_command(),
         _probe_state(),
+        _probe_task_board(),
     ]
 
 
