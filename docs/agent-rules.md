@@ -18,7 +18,14 @@ Never edit a file outside the active task's scope contract.
 ## done/tests-pass
 - category: definition_of_done
 - check: tests_pass
-A task is done only when `python3 scripts/verify_agent.py <task_id>` runs every acceptance command, exits zero, and writes `outputs/verification/<task_id>.json` before committing (so `.githooks/post-commit` can generate `handoff.md` and `handoff.json`). For capture/daemon/replace changes, acceptance must include the real GUI E2E harness (`PYTHONPATH=src python3 scripts/e2e_replace_test.py`), not unit tests alone.
+A task is done only when `python3 scripts/verify_agent.py <task_id>` runs every acceptance command, exits zero, and writes `outputs/verification/<task_id>.json` before committing. For capture/daemon/replace changes, acceptance must include the real GUI E2E harness (`PYTHONPATH=src python3 scripts/e2e_replace_test.py`), not unit tests alone.
+
+## done/followup-review-or-human
+- category: definition_of_done
+- check: followup_owners_queued
+Default new tasks to `"owner": "builder"`. On completion, append a follow-up `"status": "todo"` task to `task_board.json` only when triggered:
+- `"owner": "reviewer"` — for large refactors or core capture/portal/clipboard changes (>3 files or >200 changed lines), evaluated against `docs/reviewer-rubric.md`.
+- `"owner": "human"` — when verification requires a manual OS/desktop check that automated tests cannot cover (e.g., GNOME shortcut feel, first-time portal permission dialog, or cross-app testing).
 
 ## uncertainty/open-question-note
 - category: uncertainty
