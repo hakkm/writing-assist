@@ -148,41 +148,40 @@ def _run_read(cmd: list[str], timeout: float = 0.8) -> str:
     return ""
 
 
+def _resolve_selection_commands(session: str) -> tuple[list[str], list[str]] | None:
+    """Return (primary_cmd, clipboard_cmd) for the active display session, if available."""
+    if session == "wayland" and shutil.which("wl-paste"):
+        return (
+            ["wl-paste", "--primary", "--no-newline"],
+            ["wl-paste", "--no-newline"],
+        )
+    if shutil.which("xclip"):
+        return (
+            ["xclip", "-o", "-selection", "primary"],
+            ["xclip", "-o", "-selection", "clipboard"],
+        )
+    if shutil.which("xsel"):
+        return (["xsel", "-op"], ["xsel", "-ob"])
+    return None
+
+
 def capture_selected_text(fallback_to_clipboard: bool = True) -> SelectionCapture:
     """Grab currently highlighted text (PRIMARY), optionally falling back to CLIPBOARD."""
-    session = _detect_session_type()
-
-    if session == "wayland" and shutil.which("wl-paste"):
-        # Always read `wl-paste --primary --no-newline` directly so any highlighted
-        # selection is captured consistently on every trigger.
-        primary = _run_read(["wl-paste", "--primary", "--no-newline"])
-        if primary.strip():
-            return SelectionCapture(text=primary, source="primary")
-
-        if fallback_to_clipboard:
-            clip = _run_read(["wl-paste", "--no-newline"])
-            if clip.strip():
-                return SelectionCapture(text=clip, source="clipboard")
+    commands = _resolve_selection_commands(_detect_session_type())
+    if commands is None:
         return SelectionCapture(text="", source="none")
 
-    if shutil.which("xclip"):
-        primary = _run_read(["xclip", "-o", "-selection", "primary"])
-        if primary.strip():
-            return SelectionCapture(text=primary, source="primary")
-        if fallback_to_clipboard:
-            clip = _run_read(["xclip", "-o", "-selection", "clipboard"])
-            if clip.strip():
-                return SelectionCapture(text=clip, source="clipboard")
-        return SelectionCapture(text="", source="none")
+    primary_cmd, clipboard_cmd = commands
+    # Always read PRIMARY directly so any highlighted selection is captured
+    # consistently on every trigger.
+    primary = _run_read(primary_cmd)
+    if primary.strip():
+        return SelectionCapture(text=primary, source="primary")
 
-    if shutil.which("xsel"):
-        primary = _run_read(["xsel", "-op"])
-        if primary.strip():
-            return SelectionCapture(text=primary, source="primary")
-        if fallback_to_clipboard:
-            clip = _run_read(["xsel", "-ob"])
-            if clip.strip():
-                return SelectionCapture(text=clip, source="clipboard")
+    if fallback_to_clipboard:
+        clip = _run_read(clipboard_cmd)
+        if clip.strip():
+            return SelectionCapture(text=clip, source="clipboard")
 
     return SelectionCapture(text="", source="none")
 

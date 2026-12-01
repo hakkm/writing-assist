@@ -114,13 +114,54 @@ class WritingAssistWindow(Adw.ApplicationWindow):
         self._toast_overlay = Adw.ToastOverlay()
         toolbar_view = Adw.ToolbarView()
 
-        # Header bar
+        toolbar_view.add_top_bar(self._build_header_bar())
+
+        self._portal_banner = Adw.Banner(
+            title="Enable one-time keyboard access for automatic in-place Replace",
+            button_label="Enable",
+        )
+        self._portal_banner.connect("button-clicked", self._on_portal_banner_clicked)
+        toolbar_view.add_top_bar(self._portal_banner)
+        self._refresh_portal_banner()
+
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        outer.set_margin_top(10)
+        outer.set_margin_bottom(14)
+        outer.set_margin_start(14)
+        outer.set_margin_end(14)
+
+        outer.append(self._build_mode_bar())
+
+        self._source_card = self._build_source_card()
+        outer.append(self._source_card)
+
+        self._controls_stack = self._build_controls_stack()
+        outer.append(self._controls_stack)
+
+        self._loading_box = self._build_loading_box()
+        outer.append(self._loading_box)
+
+        self._results_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self._results_box.set_vexpand(True)
+        self._results_box.set_hexpand(True)
+        self._results_box.set_margin_bottom(6)
+        outer.append(self._results_box)
+
+        outer.append(self._build_footer_hint())
+
+        toolbar_view.set_content(outer)
+        self._toast_overlay.set_child(toolbar_view)
+        self.set_content(self._toast_overlay)
+
+        self.set_mode(self._active_mode)
+        self._show_empty_hint()
+
+    def _build_header_bar(self) -> Adw.HeaderBar:
         header = Adw.HeaderBar()
         title_lbl = Gtk.Label(label="Writing Assist")
         title_lbl.add_css_class("heading")
         header.set_title_widget(title_lbl)
 
-        # Left header button: provider badge / quick settings
         self._provider_btn = Gtk.Button()
         self._provider_btn.add_css_class("flat")
         self._provider_btn.set_tooltip_text("Configure AI provider & model (Ctrl+,)")
@@ -128,7 +169,6 @@ class WritingAssistWindow(Adw.ApplicationWindow):
         header.pack_start(self._provider_btn)
         self._refresh_provider_badge()
 
-        # Right header controls: settings, grab selection, and EN/FR language switcher
         settings_btn = Gtk.Button(icon_name="emblem-system-symbolic")
         settings_btn.set_tooltip_text("Settings (Ctrl+,)")
         settings_btn.connect("clicked", lambda _b: self.open_preferences())
@@ -140,65 +180,34 @@ class WritingAssistWindow(Adw.ApplicationWindow):
         header.pack_end(grab_btn)
 
         header.pack_end(self._build_language_switcher())
+        return header
 
-        toolbar_view.add_top_bar(header)
-
-        # Proactive one-time Wayland RemoteDesktop authorization banner
-        self._portal_banner = Adw.Banner(
-            title="Enable one-time keyboard access for automatic in-place Replace",
-            button_label="Enable",
-        )
-        self._portal_banner.connect("button-clicked", self._on_portal_banner_clicked)
-        toolbar_view.add_top_bar(self._portal_banner)
-        self._refresh_portal_banner()
-
-        # Main vertical content layout
-        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        outer.set_margin_top(10)
-        outer.set_margin_bottom(14)
-        outer.set_margin_start(14)
-        outer.set_margin_end(14)
-
-        # 1. Galaxy AI 4-mode segmented pill bar
-        outer.append(self._build_mode_bar())
-
-        # 2. Shared Source Text Card (shown for Grammar, Style, Summarize)
-        self._source_card = self._build_source_card()
-        outer.append(self._source_card)
-
-        # 3. Mode-specific control bar (Style chips / Summarize format / Compose form)
-        self._controls_stack = Gtk.Stack(
+    def _build_controls_stack(self) -> Gtk.Stack:
+        stack = Gtk.Stack(
             transition_type=Gtk.StackTransitionType.CROSSFADE,
             transition_duration=140,
         )
-        self._controls_stack.set_vhomogeneous(False)
-        self._controls_stack.add_named(self._build_grammar_controls(), "grammar")
-        self._controls_stack.add_named(self._build_style_controls(), "style")
-        self._controls_stack.add_named(self._build_summarize_controls(), "summarize")
-        self._controls_stack.add_named(self._build_compose_controls(), "compose")
-        outer.append(self._controls_stack)
+        stack.set_vhomogeneous(False)
+        stack.add_named(self._build_grammar_controls(), "grammar")
+        stack.add_named(self._build_style_controls(), "style")
+        stack.add_named(self._build_summarize_controls(), "summarize")
+        stack.add_named(self._build_compose_controls(), "compose")
+        return stack
 
-        # 4. Loading indicator row (hidden when idle)
-        self._loading_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        self._loading_box.set_halign(Gtk.Align.CENTER)
-        self._loading_box.set_margin_top(6)
+    def _build_loading_box(self) -> Gtk.Box:
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        box.set_halign(Gtk.Align.CENTER)
+        box.set_margin_top(6)
         self._loading_spinner = Gtk.Spinner()
         self._loading_label = Gtk.Label(label="Working...")
         self._loading_label.add_css_class("dim-label")
-        self._loading_box.append(self._loading_spinner)
-        self._loading_box.append(self._loading_label)
-        self._loading_box.set_visible(False)
-        outer.append(self._loading_box)
+        box.append(self._loading_spinner)
+        box.append(self._loading_label)
+        box.set_visible(False)
+        return box
 
-        # 5. Results container (ResponseChooser owns its inner vertical
-        #    scrollbars so the chooser bar, card header, and action dock stay pinned)
-        self._results_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        self._results_box.set_vexpand(True)
-        self._results_box.set_hexpand(True)
-        self._results_box.set_margin_bottom(6)
-        outer.append(self._results_box)
-
-        # 6. Footer keyboard hint bar
+    @staticmethod
+    def _build_footer_hint() -> Gtk.Label:
         footer = Gtk.Label(
             label=(
                 "Ctrl+Enter Run  •  Alt+L EN/FR  •  Alt+1–9 Choose  •  "
@@ -208,14 +217,7 @@ class WritingAssistWindow(Adw.ApplicationWindow):
         )
         footer.add_css_class("dim-label")
         footer.add_css_class("caption")
-        outer.append(footer)
-
-        toolbar_view.set_content(outer)
-        self._toast_overlay.set_child(toolbar_view)
-        self.set_content(self._toast_overlay)
-
-        self.set_mode(self._active_mode)
-        self._show_empty_hint()
+        return footer
 
     @staticmethod
     def _normalize_language(lang: str | None) -> str:
@@ -453,7 +455,11 @@ class WritingAssistWindow(Adw.ApplicationWindow):
         scroller.set_child(self._compose_view)
         card.append(scroller)
 
-        # Tone / Format / Length rows matching Galaxy AI Composer
+        self._append_compose_option_rows(card)
+        card.append(self._build_compose_action_row())
+        return card
+
+    def _append_compose_option_rows(self, card: Gtk.Box) -> None:
         self._compose_tone_chips = ChipGroup(COMPOSE_TONES, initial="standard")
         self._compose_format_chips = ChipGroup(COMPOSE_FORMATS, initial="standard")
         self._compose_length_chips = ChipGroup(COMPOSE_LENGTHS, initial="medium")
@@ -474,6 +480,7 @@ class WritingAssistWindow(Adw.ApplicationWindow):
             opt_row.append(widget)
             card.append(opt_row)
 
+    def _build_compose_action_row(self) -> Gtk.Box:
         btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         btn_row.set_hexpand(True)
 
@@ -494,7 +501,6 @@ class WritingAssistWindow(Adw.ApplicationWindow):
             "clicked", lambda _b: self.open_preferences(initial_page="profile")
         )
         btn_row.append(self._compose_profile_setup_btn)
-
         self._refresh_compose_profile_controls()
 
         spacer = Gtk.Box()
@@ -511,9 +517,7 @@ class WritingAssistWindow(Adw.ApplicationWindow):
         gen_btn.add_css_class("ai-action-button")
         gen_btn.connect("clicked", lambda _b: self.run_compose())
         btn_row.append(gen_btn)
-
-        card.append(btn_row)
-        return card
+        return btn_row
 
     def _refresh_compose_profile_controls(self) -> None:
         toggle = getattr(self, "_compose_profile_toggle", None)
@@ -556,63 +560,79 @@ class WritingAssistWindow(Adw.ApplicationWindow):
             self._dismiss_window()
             return True
 
-        if alt and not ctrl and keyval in (Gdk.KEY_L, Gdk.KEY_l):
+        chooser = getattr(self, "_response_chooser", None)
+        if alt and not ctrl and self._handle_alt_shortcut(keyval, chooser):
+            return True
+        if ctrl and self._handle_ctrl_shortcut(keyval, shift, chooser):
+            return True
+        return False
+
+    def _handle_alt_shortcut(self, keyval: int, chooser: ResponseChooser | None) -> bool:
+        if keyval in (Gdk.KEY_L, Gdk.KEY_l):
             self.toggle_en_fr_language()
             return True
+        if chooser is None:
+            return False
+        if Gdk.KEY_1 <= keyval <= Gdk.KEY_9:
+            return chooser.select_index(keyval - Gdk.KEY_1)
+        if keyval == Gdk.KEY_Left:
+            return chooser.select_relative(-1)
+        if keyval == Gdk.KEY_Right:
+            return chooser.select_relative(1)
+        return False
 
-        chooser = getattr(self, "_response_chooser", None)
-        if alt and chooser is not None:
-            if Gdk.KEY_1 <= keyval <= Gdk.KEY_9:
-                idx = keyval - Gdk.KEY_1
-                if chooser.select_index(idx):
-                    return True
-            if keyval == Gdk.KEY_Left:
-                if chooser.select_relative(-1):
-                    return True
-            if keyval == Gdk.KEY_Right:
-                if chooser.select_relative(1):
-                    return True
+    def _handle_ctrl_shortcut(
+        self,
+        keyval: int,
+        shift: bool,
+        chooser: ResponseChooser | None,
+    ) -> bool:
+        if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            return self._handle_ctrl_enter(shift)
+        if shift:
+            return self._handle_ctrl_shift_shortcut(keyval)
+        return self._handle_ctrl_plain_shortcut(keyval, chooser)
 
-        if ctrl and shift and keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+    def _handle_ctrl_enter(self, shift: bool) -> bool:
+        if shift:
             target_text = self._primary_result_text or (
                 self.get_source_text() if self._active_mode != "compose" else ""
             )
             if target_text.strip():
                 self._replace_text(target_text, from_keyboard_shortcut=True)
                 return True
+            return False
+        self.run_active_mode()
+        return True
 
-        if ctrl and keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
-            self.run_active_mode()
+    def _handle_ctrl_shift_shortcut(self, keyval: int) -> bool:
+        if keyval in (Gdk.KEY_C, Gdk.KEY_c) and self._primary_result_text:
+            self._copy_text(self._primary_result_text)
             return True
+        return False
 
-        if ctrl and not shift and keyval in (Gdk.KEY_R, Gdk.KEY_r):
+    def _handle_ctrl_plain_shortcut(
+        self,
+        keyval: int,
+        chooser: ResponseChooser | None,
+    ) -> bool:
+        if keyval in (Gdk.KEY_R, Gdk.KEY_r):
             append_cb = getattr(self, "_append_variation_callback", None)
             if append_cb is not None:
                 append_cb()
                 return True
-
-        if ctrl and not shift and keyval in (Gdk.KEY_D, Gdk.KEY_d):
+        elif keyval in (Gdk.KEY_D, Gdk.KEY_d):
             if chooser is not None and chooser.selected_option is not None:
                 before = chooser._diff_enabled
-                after = chooser.toggle_diff()
-                if after != before:
-                    return True
-
-        if ctrl and keyval == Gdk.KEY_comma:
+                return chooser.toggle_diff() != before
+        elif keyval == Gdk.KEY_comma:
             self.open_preferences()
             return True
-
-        if ctrl and shift and keyval in (Gdk.KEY_C, Gdk.KEY_c):
-            if self._primary_result_text:
-                self._copy_text(self._primary_result_text)
-                return True
-
-        if ctrl and keyval in (Gdk.KEY_1, Gdk.KEY_2, Gdk.KEY_3, Gdk.KEY_4):
+        elif keyval in (Gdk.KEY_1, Gdk.KEY_2, Gdk.KEY_3, Gdk.KEY_4):
             idx = keyval - Gdk.KEY_1
             if 0 <= idx < len(MODES):
                 self.set_mode(MODES[idx][0])
                 return True
-
         return False
 
     def _refresh_provider_badge(self) -> None:
@@ -707,6 +727,74 @@ class WritingAssistWindow(Adw.ApplicationWindow):
         }
         return mapping.get(source, "Manual")
 
+    def _current_input_text(self) -> str:
+        if self._active_mode == "compose" and hasattr(self, "_compose_buffer"):
+            return self.get_compose_prompt()
+        if hasattr(self, "_source_buffer"):
+            return self.get_source_text()
+        return ""
+
+    def _clear_stale_results(self) -> None:
+        if hasattr(self, "_results_box"):
+            self._show_empty_hint()
+        else:
+            self._primary_result_text = ""
+
+    def _apply_captured_context(
+        self,
+        ctx: CaptureContext,
+        previous_text: str,
+        has_existing_result: bool,
+    ) -> bool:
+        self._capture_context = ctx
+        same_input_with_result = (
+            has_existing_result
+            and bool(ctx.text.strip())
+            and ctx.text.strip() == previous_text.strip()
+        )
+        label = self._source_label_for(ctx.source)
+        if not same_input_with_result:
+            self._clear_stale_results()
+            if self._active_mode == "compose":
+                self._compose_buffer.set_text(ctx.text)
+            else:
+                self.set_source_text(ctx.text, source_label=label)
+        elif self._active_mode != "compose":
+            if hasattr(self, "_source_badge"):
+                self._source_badge.set_text(label)
+            self._refresh_source_replace_button()
+        return same_input_with_result
+
+    def _build_initial_capture_context(
+        self,
+        initial_text: str,
+        capture_source: str | None,
+        previous_clipboard: str | None,
+    ) -> CaptureContext:
+        resolved_source = capture_source or "cli"
+        had_selection = resolved_source == "primary" and bool(initial_text.strip())
+        prev_clip = previous_clipboard
+        if prev_clip is None and resolved_source == "clipboard":
+            prev_clip = initial_text
+        return CaptureContext(
+            text=initial_text,
+            source=resolved_source,
+            had_active_selection=had_selection,
+            previous_clipboard=prev_clip,
+        )
+
+    def _reset_empty_capture_context(self) -> None:
+        self._clear_stale_results()
+        self._capture_context = CaptureContext(
+            text="",
+            source="manual",
+            had_active_selection=False,
+            previous_clipboard=None,
+        )
+        if self._active_mode != "compose":
+            self.set_source_text("", source_label="Manual")
+        self._pending_gtk_capture = True
+
     def prepare_for_presentation(
         self,
         *,
@@ -729,85 +817,30 @@ class WritingAssistWindow(Adw.ApplicationWindow):
         if mode:
             self.set_mode(mode)
 
-        previous_text = ""
-        if self._active_mode == "compose" and hasattr(self, "_compose_buffer"):
-            previous_text = self.get_compose_prompt()
-        elif hasattr(self, "_source_buffer"):
-            previous_text = self.get_source_text()
+        previous_text = self._current_input_text()
         has_existing_result = bool(getattr(self, "_primary_result_text", ""))
-
-        def _clear_stale_results() -> None:
-            if hasattr(self, "_results_box"):
-                self._show_empty_hint()
-            else:
-                self._primary_result_text = ""
-
         same_input_with_result = False
 
         if initial_text is not None:
-            resolved_source = capture_source or "cli"
-            had_selection = resolved_source == "primary" and bool(initial_text.strip())
-            prev_clip = previous_clipboard
-            if prev_clip is None and resolved_source == "clipboard":
-                prev_clip = initial_text
-            self._capture_context = CaptureContext(
-                text=initial_text,
-                source=resolved_source,
-                had_active_selection=had_selection,
-                previous_clipboard=prev_clip,
+            ctx = self._build_initial_capture_context(
+                initial_text,
+                capture_source,
+                previous_clipboard,
             )
-            same_input_with_result = (
-                has_existing_result
-                and bool(initial_text.strip())
-                and initial_text.strip() == previous_text.strip()
+            same_input_with_result = self._apply_captured_context(
+                ctx, previous_text, has_existing_result
             )
-            if not same_input_with_result:
-                _clear_stale_results()
-                if self._active_mode == "compose":
-                    self._compose_buffer.set_text(initial_text)
-                else:
-                    self.set_source_text(
-                        initial_text,
-                        source_label=self._source_label_for(resolved_source),
-                    )
-            elif self._active_mode != "compose":
-                if hasattr(self, "_source_badge"):
-                    self._source_badge.set_text(self._source_label_for(resolved_source))
-                self._refresh_source_replace_button()
         elif self._config.auto_capture_selection:
             ctx = capture_selection_context(
                 fallback_to_clipboard=True,
                 capture_previous_clipboard=False,
             )
             if ctx.text:
-                self._capture_context = ctx
-                same_input_with_result = (
-                    has_existing_result
-                    and bool(ctx.text.strip())
-                    and ctx.text.strip() == previous_text.strip()
+                same_input_with_result = self._apply_captured_context(
+                    ctx, previous_text, has_existing_result
                 )
-                label = self._source_label_for(ctx.source)
-                if not same_input_with_result:
-                    _clear_stale_results()
-                    if self._active_mode == "compose":
-                        self._compose_buffer.set_text(ctx.text)
-                    else:
-                        self.set_source_text(ctx.text, source_label=label)
-                elif self._active_mode != "compose":
-                    if hasattr(self, "_source_badge"):
-                        self._source_badge.set_text(label)
-                    self._refresh_source_replace_button()
             else:
-                _clear_stale_results()
-                self._capture_context = CaptureContext(
-                    text="",
-                    source="manual",
-                    had_active_selection=False,
-                    previous_clipboard=None,
-                )
-                if self._active_mode != "compose":
-                    self.set_source_text("", source_label="Manual")
-                self._pending_gtk_capture = True
+                self._reset_empty_capture_context()
 
         if (
             not same_input_with_result

@@ -29,5 +29,34 @@ where = ["src"]
 writing_assist = ["assets/*.css"]
 
 [tool.ruff]
-line-length = 100
-target-version = "py310"
+line-length = 100          # target line width for formatter
+target-version = "py310"   # minimum supported Python syntax version
+
+[tool.ruff.lint]
+select = [
+    "E",       # pycodestyle errors (indentation, whitespace, syntax style)
+    "F",       # Pyflakes (unused imports/variables, undefined names)
+    "W",       # pycodestyle warnings (trailing whitespace, blank lines)
+    "B",       # flake8-bugbear (likely bugs and design pitfalls)
+    "C901",    # McCabe cyclomatic complexity (function too complex)
+    "PLR0911", # Pylint: too many return statements in a function
+    "PLR0912", # Pylint: too many branches in a function
+    "PLR0913", # Pylint: too many arguments in a function definition
+    "PLR0915", # Pylint: too many statements in a function
+]
+ignore = [
+    "E501",    # line length handled by formatter / long UI strings
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 12        # threshold for C901 (branches/loops per function)
+
+[tool.ruff.lint.pylint]
+max-args = 7               # threshold for PLR0913 (parameters per function)
+max-branches = 12          # threshold for PLR0912 (if/elif/else/try branches)
+max-returns = 6            # threshold for PLR0911 (return statements per function)
+max-statements = 50        # threshold for PLR0915 (statements per function)
+
+[tool.ruff.lint.per-file-ignores]
+# Allow longer setup/assertion bodies and mock parameters in unit tests
+"tests/**" = ["PLR0913", "PLR0915"]

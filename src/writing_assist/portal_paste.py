@@ -91,6 +91,56 @@ def is_remote_desktop_portal_available(timeout_ms: int = 800) -> bool:
         return False
 
 
+def _subscribe_portal_response(
+    connection: Any,
+    gio_mod: Any,
+    request_path: str,
+    handler: Callable[..., None],
+) -> int:
+    return connection.signal_subscribe(
+        PORTAL_BUS_NAME,
+        REQUEST_IFACE,
+        "Response",
+        request_path,
+        None,
+        gio_mod.DBusSignalFlags.NONE,
+        handler,
+    )
+
+
+def _cleanup_portal_wait(
+    connection: Any,
+    ctx: Any,
+    sub_ids: list[int],
+    timeout_id: int | None,
+) -> None:
+    if timeout_id is not None:
+        source = ctx.find_source_by_id(timeout_id)
+        if source is not None:
+            source.destroy()
+    for sub_id in sub_ids:
+        try:
+            connection.signal_unsubscribe(sub_id)
+        except Exception:
+            pass
+    ctx.pop_thread_default()
+
+
+def _extract_portal_response(
+    method_name: str,
+    result_holder: dict[str, Any],
+) -> tuple[int, dict[str, Any]]:
+    if "error" in result_holder:
+        raise PortalPasteError(
+            f"Portal {method_name} response error: {result_holder['error']}"
+        ) from result_holder["error"]
+    if result_holder.get("timeout"):
+        raise PortalPasteError(f"Portal {method_name} timed out", reason="timeout")
+    if "response" not in result_holder:
+        raise PortalPasteError(f"Portal {method_name} ended without a response")
+    return result_holder["response"]
+
+
 def _call_portal_request(
     connection: Any,
     method_name: str,
@@ -139,18 +189,7 @@ def _call_portal_request(
 
     ctx.push_thread_default()
     try:
-        sub_ids.append(
-            connection.signal_subscribe(
-                PORTAL_BUS_NAME,
-                REQUEST_IFACE,
-                "Response",
-                expected_request_path,
-                None,
-                Gio.DBusSignalFlags.NONE,
-                _on_response,
-            )
-        )
-
+        sub_ids.append(_subscribe_portal_response(connection, Gio, expected_request_path, _on_response))
         reply = connection.call_sync(
             PORTAL_BUS_NAME,
             PORTAL_OBJECT_PATH,
@@ -164,17 +203,7 @@ def _call_portal_request(
         )
         actual_request_path = str(reply.unpack()[0])
         if actual_request_path and actual_request_path != expected_request_path:
-            sub_ids.append(
-                connection.signal_subscribe(
-                    PORTAL_BUS_NAME,
-                    REQUEST_IFACE,
-                    "Response",
-                    actual_request_path,
-                    None,
-                    Gio.DBusSignalFlags.NONE,
-                    _on_response,
-                )
-            )
+            sub_ids.append(_subscribe_portal_response(connection, Gio, actual_request_path, _on_response))
 
         if "response" not in result_holder and "error" not in result_holder:
             timeout_source = GLib.timeout_source_new(max(100, int(timeout_seconds * 1000)))
@@ -184,26 +213,9 @@ def _call_portal_request(
     except Exception as exc:
         raise PortalPasteError(f"Portal {method_name} failed: {exc}") from exc
     finally:
-        if timeout_id is not None:
-            source = ctx.find_source_by_id(timeout_id)
-            if source is not None:
-                source.destroy()
-        for sub_id in sub_ids:
-            try:
-                connection.signal_unsubscribe(sub_id)
-            except Exception:
-                pass
-        ctx.pop_thread_default()
+        _cleanup_portal_wait(connection, ctx, sub_ids, timeout_id)
 
-    if "error" in result_holder:
-        raise PortalPasteError(
-            f"Portal {method_name} response error: {result_holder['error']}"
-        ) from result_holder["error"]
-    if result_holder.get("timeout"):
-        raise PortalPasteError(f"Portal {method_name} timed out", reason="timeout")
-    if "response" not in result_holder:
-        raise PortalPasteError(f"Portal {method_name} ended without a response")
-    return result_holder["response"]
+    return _extract_portal_response(method_name, result_holder)
 
 
 @dataclass
@@ -318,6 +330,100 @@ def _close_handle(connection: Any, session_handle: str) -> None:
         pass
 
 
+def _create_portal_session(conn: Any, glib_mod: Any) -> str:
+    create_token = f"wa_create_{uuid4().hex[:12]}"
+    session_token = f"wa_sess_{uuid4().hex[:12]}"
+    create_opts = {
+        "handle_token": glib_mod.Variant("s", create_token),
+        "session_handle_token": glib_mod.Variant("s", session_token),
+    }
+    code, results = _call_portal_request(
+        conn,
+        "CreateSession",
+        glib_mod.Variant("(a{sv})", (create_opts,)),
+        _make_request_path(conn, create_token),
+        timeout_seconds=8.0,
+    )
+    if code != 0:
+        raise PortalPasteError(f"RemoteDesktop CreateSession failed (code {code})")
+
+    session_handle = str(results.get("session_handle") or "")
+    if not session_handle:
+        raise PortalPasteError("RemoteDesktop CreateSession returned no session_handle")
+    return session_handle
+
+
+def _select_portal_devices_once(
+    conn: Any,
+    glib_mod: Any,
+    session_handle: str,
+    token_value: str,
+) -> int:
+    sel_token = f"wa_sel_{uuid4().hex[:12]}"
+    sel_opts: dict[str, Any] = {
+        "handle_token": glib_mod.Variant("s", sel_token),
+        "types": glib_mod.Variant("u", DEVICE_KEYBOARD),
+        "persist_mode": glib_mod.Variant("u", PERSIST_MODE_UNTIL_REVOKED),
+    }
+    if token_value:
+        sel_opts["restore_token"] = glib_mod.Variant("s", token_value)
+    sel_code, _sel_results = _call_portal_request(
+        conn,
+        "SelectDevices",
+        glib_mod.Variant("(oa{sv})", (session_handle, sel_opts)),
+        _make_request_path(conn, sel_token),
+        timeout_seconds=8.0,
+    )
+    return sel_code
+
+
+def _select_portal_devices(
+    conn: Any,
+    glib_mod: Any,
+    session_handle: str,
+    restore_token: str,
+) -> bool:
+    stale_token_cleared = False
+    sel_code = _select_portal_devices_once(conn, glib_mod, session_handle, restore_token)
+    if sel_code != 0 and restore_token:
+        # Retry without stale restore_token if portal rejected it
+        stale_token_cleared = True
+        sel_code = _select_portal_devices_once(conn, glib_mod, session_handle, "")
+    if sel_code != 0:
+        raise PortalPasteError(f"RemoteDesktop SelectDevices failed (code {sel_code})")
+    return stale_token_cleared
+
+
+def _start_portal_session(
+    conn: Any,
+    glib_mod: Any,
+    session_handle: str,
+    parent_window: str,
+    timeout_seconds: float,
+) -> tuple[int, str]:
+    start_token = f"wa_start_{uuid4().hex[:12]}"
+    start_opts = {"handle_token": glib_mod.Variant("s", start_token)}
+    start_code, start_results = _call_portal_request(
+        conn,
+        "Start",
+        glib_mod.Variant("(osa{sv})", (session_handle, parent_window or "", start_opts)),
+        _make_request_path(conn, start_token),
+        timeout_seconds=timeout_seconds,
+    )
+    if start_code == 1:
+        raise PortalPasteError("RemoteDesktop permission cancelled by user", cancelled=True)
+    if start_code != 0:
+        raise PortalPasteError(f"RemoteDesktop Start failed (code {start_code})")
+
+    devices = int(start_results.get("devices", 0))
+    if not (devices & DEVICE_KEYBOARD):
+        raise PortalPasteError(
+            "RemoteDesktop portal did not grant keyboard access",
+            reason="unavailable",
+        )
+    return devices, str(start_results.get("restore_token") or "")
+
+
 def open_remote_desktop_session(
     *,
     restore_token: str = "",
@@ -335,87 +441,20 @@ def open_remote_desktop_session(
     except Exception as exc:
         raise PortalPasteError(f"Could not connect to session D-Bus: {exc}") from exc
 
-    # 1. CreateSession
-    create_token = f"wa_create_{uuid4().hex[:12]}"
-    session_token = f"wa_sess_{uuid4().hex[:12]}"
-    create_opts = {
-        "handle_token": GLib.Variant("s", create_token),
-        "session_handle_token": GLib.Variant("s", session_token),
-    }
-    code, results = _call_portal_request(
-        conn,
-        "CreateSession",
-        GLib.Variant("(a{sv})", (create_opts,)),
-        _make_request_path(conn, create_token),
-        timeout_seconds=8.0,
-    )
-    if code != 0:
-        raise PortalPasteError(f"RemoteDesktop CreateSession failed (code {code})")
-
-    session_handle = str(results.get("session_handle") or "")
-    if not session_handle:
-        raise PortalPasteError("RemoteDesktop CreateSession returned no session_handle")
-
-    # 2. SelectDevices (keyboard only, persist until revoked)
-    def _select_devices(token_value: str) -> int:
-        sel_token = f"wa_sel_{uuid4().hex[:12]}"
-        sel_opts: dict[str, Any] = {
-            "handle_token": GLib.Variant("s", sel_token),
-            "types": GLib.Variant("u", DEVICE_KEYBOARD),
-            "persist_mode": GLib.Variant("u", PERSIST_MODE_UNTIL_REVOKED),
-        }
-        if token_value:
-            sel_opts["restore_token"] = GLib.Variant("s", token_value)
-        sel_code, _sel_results = _call_portal_request(
-            conn,
-            "SelectDevices",
-            GLib.Variant("(oa{sv})", (session_handle, sel_opts)),
-            _make_request_path(conn, sel_token),
-            timeout_seconds=8.0,
-        )
-        return sel_code
-
-    stale_token_cleared = False
+    session_handle = _create_portal_session(conn, GLib)
     try:
-        sel_code = _select_devices(restore_token)
-        if sel_code != 0 and restore_token:
-            # Retry without stale restore_token if portal rejected it
-            stale_token_cleared = True
-            sel_code = _select_devices("")
-        if sel_code != 0:
-            _close_handle(conn, session_handle)
-            raise PortalPasteError(f"RemoteDesktop SelectDevices failed (code {sel_code})")
-
-        # 3. Start
-        start_token = f"wa_start_{uuid4().hex[:12]}"
-        start_opts = {"handle_token": GLib.Variant("s", start_token)}
-        start_code, start_results = _call_portal_request(
+        stale_token_cleared = _select_portal_devices(conn, GLib, session_handle, restore_token)
+        devices, new_token = _start_portal_session(
             conn,
-            "Start",
-            GLib.Variant("(osa{sv})", (session_handle, parent_window or "", start_opts)),
-            _make_request_path(conn, start_token),
-            timeout_seconds=timeout_seconds,
+            GLib,
+            session_handle,
+            parent_window,
+            timeout_seconds,
         )
     except PortalPasteError:
         _close_handle(conn, session_handle)
         raise
 
-    if start_code == 1:
-        _close_handle(conn, session_handle)
-        raise PortalPasteError("RemoteDesktop permission cancelled by user", cancelled=True)
-    if start_code != 0:
-        _close_handle(conn, session_handle)
-        raise PortalPasteError(f"RemoteDesktop Start failed (code {start_code})")
-
-    devices = int(start_results.get("devices", 0))
-    if not (devices & DEVICE_KEYBOARD):
-        _close_handle(conn, session_handle)
-        raise PortalPasteError(
-            "RemoteDesktop portal did not grant keyboard access",
-            reason="unavailable",
-        )
-
-    new_token = str(start_results.get("restore_token") or "")
     return PortalSession(
         connection=conn,
         session_handle=session_handle,
@@ -423,6 +462,92 @@ def open_remote_desktop_session(
         devices=devices,
         stale_token_cleared=stale_token_cleared,
     )
+
+
+def _load_gdk_wayland_toplevel() -> Any | None:
+    try:
+        import gi
+
+        gi.require_version("GdkWayland", "4.0")
+        from gi.repository import GdkWayland
+
+        return GdkWayland.WaylandToplevel
+    except Exception:
+        return None
+
+
+def _make_wayland_cleanup(toplevel: Any) -> Callable[[], None]:
+    def _cleanup() -> None:
+        try:
+            toplevel.unexport_handle()
+        except Exception:
+            pass
+
+    return _cleanup
+
+
+def _remove_glib_source(mods: tuple[Any, Any] | None, timeout_id: int | None) -> None:
+    if timeout_id is None or mods is None:
+        return
+    try:
+        mods[1].source_remove(timeout_id)
+    except Exception:
+        pass
+
+
+def _export_wayland_parent_handle(
+    surface: Any,
+    callback: Callable[[str, Callable[[], None]], None],
+    noop: Callable[[], None],
+) -> bool:
+    toplevel_type = _load_gdk_wayland_toplevel()
+    if toplevel_type is None or not isinstance(surface, toplevel_type):
+        return False
+
+    called = False
+    timeout_id: int | None = None
+    mods = _load_gio_glib()
+
+    def _finish(handle_str: str, cleanup_fn: Callable[[], None]) -> None:
+        nonlocal called, timeout_id
+        if called:
+            return
+        called = True
+        _remove_glib_source(mods, timeout_id)
+        timeout_id = None
+        callback(handle_str, cleanup_fn)
+
+    def _on_exported(toplevel: Any, handle: str | None, *_user_data: Any) -> None:
+        _finish(f"wayland:{handle}" if handle else "", _make_wayland_cleanup(toplevel))
+
+    def _on_export_timeout() -> bool:
+        _finish("", noop)
+        return False
+
+    try:
+        if surface.export_handle(_on_exported):
+            if not called and mods is not None:
+                timeout_id = mods[1].timeout_add(400, _on_export_timeout)
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def _export_x11_parent_handle(surface: Any) -> str:
+    try:
+        import gi
+
+        gi.require_version("GdkX11", "4.0")
+        from gi.repository import GdkX11
+
+        if isinstance(surface, GdkX11.X11Surface):
+            xid = surface.get_xid()
+            if xid:
+                return f"x11:{xid:x}"
+    except Exception:
+        pass
+    return ""
 
 
 def export_gtk_parent_window_handle(
@@ -443,64 +568,7 @@ def export_gtk_parent_window_handle(
         callback("", noop)
         return
 
-    # Try Wayland toplevel export first
-    try:
-        import gi
+    if _export_wayland_parent_handle(surface, callback, noop):
+        return
 
-        gi.require_version("GdkWayland", "4.0")
-        from gi.repository import GdkWayland
-
-        if isinstance(surface, GdkWayland.WaylandToplevel):
-            called = False
-            timeout_id: int | None = None
-            mods = _load_gio_glib()
-
-            def _finish(handle_str: str, cleanup_fn: Callable[[], None]) -> None:
-                nonlocal called, timeout_id
-                if called:
-                    return
-                called = True
-                if timeout_id is not None and mods is not None:
-                    try:
-                        mods[1].source_remove(timeout_id)
-                    except Exception:
-                        pass
-                    timeout_id = None
-                callback(handle_str, cleanup_fn)
-
-            def _on_exported(toplevel: Any, handle: str | None, *_user_data: Any) -> None:
-                def _cleanup() -> None:
-                    try:
-                        toplevel.unexport_handle()
-                    except Exception:
-                        pass
-
-                _finish(f"wayland:{handle}" if handle else "", _cleanup)
-
-            def _on_export_timeout() -> bool:
-                _finish("", noop)
-                return False
-
-            if surface.export_handle(_on_exported):
-                if not called and mods is not None:
-                    timeout_id = mods[1].timeout_add(400, _on_export_timeout)
-                return
-    except Exception:
-        pass
-
-    # Try X11 surface XID fallback
-    try:
-        import gi
-
-        gi.require_version("GdkX11", "4.0")
-        from gi.repository import GdkX11
-
-        if isinstance(surface, GdkX11.X11Surface):
-            xid = surface.get_xid()
-            if xid:
-                callback(f"x11:{xid:x}", noop)
-                return
-    except Exception:
-        pass
-
-    callback("", noop)
+    callback(_export_x11_parent_handle(surface), noop)

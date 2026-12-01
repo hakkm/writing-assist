@@ -1,18 +1,23 @@
 {
   "schema_version": 1,
-  "active_task_id": "T-018",
+  "active_task_id": "T-021",
   "touched_files": [
+    "src/writing_assist/__main__.py",
+    "src/writing_assist/clipboard.py",
+    "src/writing_assist/portal_paste.py",
     "src/writing_assist/ui/widgets.py",
-    "src/writing_assist/assets/style.css",
-    "tests/test_response_chooser.py",
+    "src/writing_assist/ui/app.py",
+    "src/writing_assist/ui/preferences.py",
+    "src/writing_assist/ui/window.py",
     "task_board.json",
-    "agent_state.json"
+    "agent_state.json",
+    "outputs/verification/T-019.json",
+    "outputs/verification/T-020.json",
+    "outputs/verification/T-021.json"
   ],
   "assumptions": [
-    "Replace the inline vertical bullet list below the diff/result body with a clickable 'N fixes' MenuButton + Gtk.Popover in the ResponseChooser header.",
-    "Hide the static subtitle pill when it duplicates the fixes count label (e.g. '7 fixes') so the header stays uncluttered.",
-    "Set explicit 380px width on the popover content box so GTK4 does not collapse it under hscrollbar_policy=NEVER, and show all grammar changes inside the scrollable popover."
+    "Preserve all public APIs and runtime behavior across __main__.py, clipboard.py, portal_paste.py, widgets.py, app.py, preferences.py, and window.py while resolving all 25 ruff lint/complexity violations."
   ],
   "blockers": [],
-  "next_action": "T-018 complete, visually confirmed by user, and committed."
+  "next_action": "T-019, T-020, and T-021 complete and verified; ready for next task."
 }

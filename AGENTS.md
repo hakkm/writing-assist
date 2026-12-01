@@ -30,6 +30,7 @@ This checks the Python runtime, dependencies, GTK4/Libadwaita bindings, and an a
 ## Verification
 
 From the repository root:
+- Lint & complexity: `ruff check src tests scripts`
 - Unit tests: `PYTHONPATH=src python3 -m unittest discover -s tests -v`
 - Real GUI E2E (Wayland/GTK4 multi-run capture + in-place replace): `PYTHONPATH=src python3 scripts/e2e_replace_test.py`
 

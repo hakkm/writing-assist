@@ -1,0 +1,10 @@
+{
+  "task_id": "T-020",
+  "passed": true,
+  "commands_run": [
+    "ruff check src/writing_assist/ui/widgets.py",
+    "PYTHONPATH=src python3 -m unittest discover -s tests -v"
+  ],
+  "failed_attempts": [],
+  "findings": []
+}

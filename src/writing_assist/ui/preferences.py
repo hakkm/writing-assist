@@ -214,8 +214,28 @@ class PreferencesDialog(Adw.PreferencesDialog):
             title="Shortcut & Behavior",
             icon_name="preferences-desktop-keyboard-shortcuts-symbolic",
         )
+        page.add(self._build_workflow_group())
+        page.add(self._build_shortcut_group())
+        self.add(page)
 
-        # Behavior group
+    def _paste_hint_for_capabilities(self, caps: object) -> str:
+        paste_backend = getattr(caps, "paste_backend", None)
+        paste_tool = getattr(caps, "paste_tool", None)
+        if paste_backend == "portal":
+            if self._config.portal_restore_token:
+                return (
+                    "Uses Wayland Remote Desktop portal (authorized) to replace "
+                    "selected text in-place"
+                )
+            return (
+                "Uses Wayland Remote Desktop portal (asks permission once) to "
+                "replace selected text in-place"
+            )
+        if paste_tool:
+            return f"Uses {paste_tool} to replace selected text in-place after hiding the popup"
+        return "No paste backend detected — Replace copies to clipboard for Ctrl+V"
+
+    def _build_workflow_group(self) -> Adw.PreferencesGroup:
         behavior_group = Adw.PreferencesGroup(title="Workflow")
 
         self._capture_row = Adw.SwitchRow(
@@ -235,23 +255,9 @@ class PreferencesDialog(Adw.PreferencesDialog):
         behavior_group.add(self._autorun_row)
 
         caps = detect_capabilities()
-        if caps.paste_backend == "portal":
-            paste_hint = (
-                "Uses Wayland Remote Desktop portal (authorized) to replace selected text in-place"
-                if self._config.portal_restore_token
-                else "Uses Wayland Remote Desktop portal (asks permission once) to replace selected text in-place"
-            )
-        elif caps.paste_tool:
-            paste_hint = (
-                f"Uses {caps.paste_tool} to replace selected text in-place after hiding the popup"
-            )
-        else:
-            paste_hint = (
-                "No paste backend detected — Replace copies to clipboard for Ctrl+V"
-            )
         self._autopaste_row = Adw.SwitchRow(
             title="Auto-paste on Replace",
-            subtitle=paste_hint,
+            subtitle=self._paste_hint_for_capabilities(caps),
             use_markup=False,
         )
         self._autopaste_row.set_active(self._config.auto_paste_on_replace)
@@ -267,35 +273,39 @@ class PreferencesDialog(Adw.PreferencesDialog):
 
         self._portal_auth_row: Adw.ActionRow | None = None
         if caps.paste_backend == "portal":
-            self._portal_auth_row = Adw.ActionRow(
-                title="In-Place Replace Permission",
-                subtitle=self._portal_permission_subtitle(),
-                use_markup=False,
-            )
-            portal_btns = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-            portal_btns.set_valign(Gtk.Align.CENTER)
-
-            self._portal_auth_spinner = Gtk.Spinner()
-            portal_btns.append(self._portal_auth_spinner)
-
-            self._portal_auth_btn = Gtk.Button(label="Authorize")
-            self._portal_auth_btn.add_css_class("pill")
-            self._portal_auth_btn.add_css_class("suggested-action")
-            self._portal_auth_btn.connect("clicked", self._on_authorize_portal)
-            portal_btns.append(self._portal_auth_btn)
-
-            self._portal_reset_btn = Gtk.Button(label="Reset")
-            self._portal_reset_btn.add_css_class("pill")
-            self._portal_reset_btn.set_sensitive(bool(self._config.portal_restore_token))
-            self._portal_reset_btn.connect("clicked", self._on_reset_portal)
-            portal_btns.append(self._portal_reset_btn)
-
-            self._portal_auth_row.add_suffix(portal_btns)
+            self._portal_auth_row = self._build_portal_auth_row()
             behavior_group.add(self._portal_auth_row)
 
-        page.add(behavior_group)
+        return behavior_group
 
-        # Shortcut group
+    def _build_portal_auth_row(self) -> Adw.ActionRow:
+        row = Adw.ActionRow(
+            title="In-Place Replace Permission",
+            subtitle=self._portal_permission_subtitle(),
+            use_markup=False,
+        )
+        portal_btns = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        portal_btns.set_valign(Gtk.Align.CENTER)
+
+        self._portal_auth_spinner = Gtk.Spinner()
+        portal_btns.append(self._portal_auth_spinner)
+
+        self._portal_auth_btn = Gtk.Button(label="Authorize")
+        self._portal_auth_btn.add_css_class("pill")
+        self._portal_auth_btn.add_css_class("suggested-action")
+        self._portal_auth_btn.connect("clicked", self._on_authorize_portal)
+        portal_btns.append(self._portal_auth_btn)
+
+        self._portal_reset_btn = Gtk.Button(label="Reset")
+        self._portal_reset_btn.add_css_class("pill")
+        self._portal_reset_btn.set_sensitive(bool(self._config.portal_restore_token))
+        self._portal_reset_btn.connect("clicked", self._on_reset_portal)
+        portal_btns.append(self._portal_reset_btn)
+
+        row.add_suffix(portal_btns)
+        return row
+
+    def _build_shortcut_group(self) -> Adw.PreferencesGroup:
         shortcut_group = Adw.PreferencesGroup(
             title="Global Shortcut (GNOME)",
             description=(
@@ -332,9 +342,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
 
         self._shortcut_status_row.add_suffix(btn_box)
         shortcut_group.add(self._shortcut_status_row)
-
-        page.add(shortcut_group)
-        self.add(page)
+        return shortcut_group
 
     def _on_preset_changed(self, combo: Adw.ComboRow, _pspec: object) -> None:
         if self._suppress_preset_signal:

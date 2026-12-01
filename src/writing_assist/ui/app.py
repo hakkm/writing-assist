@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 import sys
 
@@ -13,6 +14,18 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from writing_assist import __app_id__  # noqa: E402
 from writing_assist.ui.window import WritingAssistWindow  # noqa: E402
+
+
+@dataclass(frozen=True)
+class _PresentationRequest:
+    mode: str | None = None
+    text: str | None = None
+    capture_source: str | None = None
+    previous_clipboard: str | None = None
+    startup_id: str | None = None
+    e2e_report_path: str | None = None
+    e2e_replace_with: str | None = None
+    e2e_dismiss: bool = False
 
 
 class WritingAssistApp(Adw.Application):
@@ -92,46 +105,37 @@ class WritingAssistApp(Adw.Application):
                 )
         self._css_loaded = True
 
-    def _present_window(
-        self,
-        *,
-        mode: str | None = None,
-        text: str | None = None,
-        capture_source: str | None = None,
-        previous_clipboard: str | None = None,
-        startup_id: str | None = None,
-        e2e_report_path: str | None = None,
-        e2e_replace_with: str | None = None,
-        e2e_dismiss: bool = False,
-    ) -> None:
+    def _present_window(self, req: _PresentationRequest) -> None:
         self._load_css()
         if self._window is None:
             self._window = WritingAssistWindow(self, daemon=self._daemon)
         self._window.prepare_for_presentation(
-            mode=mode,
-            initial_text=text,
-            capture_source=capture_source,
-            previous_clipboard=previous_clipboard,
+            mode=req.mode,
+            initial_text=req.text,
+            capture_source=req.capture_source,
+            previous_clipboard=req.previous_clipboard,
         )
-        if startup_id:
+        if req.startup_id:
             try:
-                self._window.set_startup_id(startup_id)
+                self._window.set_startup_id(req.startup_id)
             except Exception:
                 pass
         self._window.present()
-        if e2e_report_path:
+        if req.e2e_report_path:
             self._window.schedule_e2e_probe(
-                report_path=e2e_report_path,
-                replace_with=e2e_replace_with,
-                dismiss_after=e2e_dismiss,
+                report_path=req.e2e_report_path,
+                replace_with=req.e2e_replace_with,
+                dismiss_after=req.e2e_dismiss,
             )
 
     def do_activate(self) -> None:  # noqa: N802 - GObject virtual override
         self._present_window(
-            mode=self._initial_mode,
-            text=self._initial_text,
-            capture_source=self._capture_source,
-            previous_clipboard=self._previous_clipboard,
+            _PresentationRequest(
+                mode=self._initial_mode,
+                text=self._initial_text,
+                capture_source=self._capture_source,
+                previous_clipboard=self._previous_clipboard,
+            )
         )
 
     def do_command_line(self, command_line: Gio.ApplicationCommandLine) -> int:  # noqa: N802
@@ -158,14 +162,16 @@ class WritingAssistApp(Adw.Application):
                 self._held = True
 
         self._present_window(
-            mode=mode,
-            text=text,
-            capture_source=source,
-            previous_clipboard=prev_clip,
-            startup_id=startup_id,
-            e2e_report_path=e2e_report_path,
-            e2e_replace_with=e2e_replace_with,
-            e2e_dismiss=e2e_dismiss,
+            _PresentationRequest(
+                mode=mode,
+                text=text,
+                capture_source=source,
+                previous_clipboard=prev_clip,
+                startup_id=startup_id,
+                e2e_report_path=e2e_report_path,
+                e2e_replace_with=e2e_replace_with,
+                e2e_dismiss=e2e_dismiss,
+            )
         )
         return 0
 
