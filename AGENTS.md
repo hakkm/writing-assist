@@ -8,7 +8,7 @@ Before editing or launching the app, run:
 python3 scripts/init_agent.py
 ```
 
-This checks the Python runtime, dependencies, GTK4/Libadwaita bindings, and an active GUI display session (so headless/VPS environments fail fast instead of breaking at launch), don't continue reading files.
+This checks the Python runtime, dependencies, GTK4/Libadwaita bindings, and an active GUI display session (so headless/VPS environments fail fast instead of breaking at launch). If it fails, stop immediately and do not continue.
 
 ## Read Before Acting
 

@@ -99,17 +99,38 @@ class InitAgentTests(unittest.TestCase):
         self.assertEqual(status, "pass")
         self.assertIn("1 active, 2 done", detail)
 
-    def test_board_size_warns_when_done_tasks_exceed_limit(self) -> None:
+    def test_board_size_auto_compacts_when_done_tasks_exceed_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            board = Path(tmp) / "task_board.json"
+            archive = Path(tmp) / "task_board_archive.jsonl"
+            rows = [{"id": f"T-{i:03d}", "status": "done"} for i in range(1, 8)]
+            board.write_text(json.dumps(rows), encoding="utf-8")
+            with (
+                patch.object(init_agent, "BOARD_PATH", board),
+                patch.object(init_agent, "ARCHIVE_PATH", archive),
+            ):
+                name, status, detail = init_agent._probe_task_board()
+            kept = json.loads(board.read_text(encoding="utf-8"))
+            archived = [json.loads(ln) for ln in archive.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        self.assertEqual(name, "board_size")
+        self.assertEqual(status, "pass")
+        self.assertIn("auto-compacted 4 done tasks", detail)
+        self.assertEqual(len(kept), 3)
+        self.assertEqual(len(archived), 4)
+
+    def test_board_size_warns_without_failing_if_auto_compact_errors(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             board = Path(tmp) / "task_board.json"
             rows = [{"id": f"T-{i:03d}", "status": "done"} for i in range(1, 8)]
             board.write_text(json.dumps(rows), encoding="utf-8")
-            with patch.object(init_agent, "BOARD_PATH", board):
+            with (
+                patch.object(init_agent, "BOARD_PATH", board),
+                patch.object(init_agent, "_compact_board", side_effect=OSError("disk full")),
+            ):
                 name, status, detail = init_agent._probe_task_board()
         self.assertEqual(name, "board_size")
         self.assertEqual(status, "warn")
-        self.assertIn("7 done tasks", detail)
-        self.assertIn("compact_task_board.py", detail)
+        self.assertIn("auto-compact failed", detail)
 
 
 if __name__ == "__main__":

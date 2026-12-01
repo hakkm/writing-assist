@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 REPORT_PATH = ROOT / "init_report.json"
 STATE_PATH = ROOT / "agent_state.json"
 BOARD_PATH = ROOT / "task_board.json"
+ARCHIVE_PATH = ROOT / "outputs" / "archive" / "task_board_archive.jsonl"
 REQUIRED_PYTHON = (3, 10)
 REQUIRED_DEPS = ["httpx"]
 TEST_COMMAND = os.environ.get("WORKBENCH_TEST_COMMAND", "python3")
@@ -113,6 +114,16 @@ def _probe_state() -> tuple[str, str, str]:
     return ("state_freshness", "pass", f"agent_state.json is {int(age)}s old")
 
 
+def _compact_board() -> dict[str, Any]:
+    script_path = ROOT / "scripts" / "compact_task_board.py"
+    spec = importlib.util.spec_from_file_location("compact_task_board", script_path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"cannot load {script_path}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.compact_task_board(board_path=BOARD_PATH, archive_path=ARCHIVE_PATH)
+
+
 def _probe_task_board() -> tuple[str, str, str]:
     if not BOARD_PATH.exists():
         return ("board_size", "warn", "no task_board.json yet")
@@ -126,10 +137,19 @@ def _probe_task_board() -> tuple[str, str, str]:
     done_count = sum(1 for row in tasks if isinstance(row, dict) and row.get("status") == "done")
     active_count = len(tasks) - done_count
     if done_count > MAX_DONE_TASKS:
+        try:
+            result = _compact_board()
+        except Exception as exc:
+            return (
+                "board_size",
+                "warn",
+                f"{done_count} done tasks (max {MAX_DONE_TASKS}); auto-compact failed ({exc})",
+            )
         return (
             "board_size",
-            "warn",
-            f"{done_count} done tasks in task_board.json (max {MAX_DONE_TASKS}); run python3 scripts/compact_task_board.py",
+            "pass",
+            f"auto-compacted {result['archived_count']} done tasks "
+            f"({result['kept_active']} active, {result['kept_done']} done remaining)",
         )
     return ("board_size", "pass", f"{active_count} active, {done_count} done tasks")
 
