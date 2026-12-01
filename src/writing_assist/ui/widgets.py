@@ -28,6 +28,42 @@ class ResponseOption:
     show_diff_by_default: bool = False
 
 
+def _make_wrapping_label(
+    text: str = "",
+    *,
+    selectable: bool = False,
+    css_classes: tuple[str, ...] = (),
+) -> Gtk.Label:
+    """Create a wrapping Gtk.Label that never widens its parent container.
+
+    In GTK4, a wrapping Gtk.Label without ``max_width_chars`` reports its full
+    unwrapped single-line width as its natural width, which can cause parent
+    ``Gtk.Stack`` / ``Gtk.ScrolledWindow`` / ``Gtk.Window`` widgets to expand
+    horizontally on long outputs. Setting ``max_width_chars=1`` with
+    ``WORD_CHAR`` wrap mode and ``hexpand=True`` lets the label fill the
+    allocated width and wrap cleanly without ever widening the window.
+    """
+    lbl = Gtk.Label(label=text, xalign=0.0, wrap=True, selectable=selectable)
+    lbl.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+    lbl.set_max_width_chars(1)
+    lbl.set_hexpand(True)
+    for cls in css_classes:
+        lbl.add_css_class(cls)
+    return lbl
+
+
+def _make_vertical_scroller(child: Gtk.Widget) -> Gtk.ScrolledWindow:
+    """Create a vertically-scrollable container that never expands horizontally."""
+    scroller = Gtk.ScrolledWindow()
+    scroller.set_vexpand(True)
+    scroller.set_hexpand(True)
+    scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+    scroller.set_propagate_natural_width(False)
+    scroller.set_propagate_natural_height(False)
+    scroller.set_child(child)
+    return scroller
+
+
 def format_word_delta(original: str | None, candidate: str) -> str | None:
     """Return a compact word count (and percentage delta vs original) badge."""
     cand_words = len(candidate.split())
@@ -58,7 +94,8 @@ class ChipGroup(Gtk.FlowBox):
             homogeneous=False,
             column_spacing=6,
             row_spacing=6,
-            max_children_per_line=10,
+            min_children_per_line=max(1, len(options)),
+            max_children_per_line=max(10, len(options)),
         )
         self._on_changed = on_changed
         self._buttons: dict[str, Gtk.ToggleButton] = {}
@@ -146,9 +183,8 @@ class ResultCard(Gtk.Box):
 
         # Optional inline Pango diff preview
         if pango_markup is not None:
-            diff_lbl = Gtk.Label(xalign=0.0, wrap=True, selectable=True)
+            diff_lbl = _make_wrapping_label(selectable=True, css_classes=("diff-preview",))
             diff_lbl.set_markup(pango_markup)
-            diff_lbl.add_css_class("diff-preview")
             self.append(diff_lbl)
 
             sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
@@ -160,17 +196,17 @@ class ResultCard(Gtk.Box):
             self.append(clean_heading)
 
         # Clean selectable result text
-        body_lbl = Gtk.Label(label=text, xalign=0.0, wrap=True, selectable=True)
-        body_lbl.add_css_class("result-body")
+        body_lbl = _make_wrapping_label(text, selectable=True, css_classes=("result-body",))
         self.append(body_lbl)
 
         # Optional list of grammar change descriptions
         if changes:
             changes_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             for item in changes[:6]:
-                bullet = Gtk.Label(label=f"• {item}", xalign=0.0, wrap=True)
-                bullet.add_css_class("change-item")
-                bullet.add_css_class("dim-label")
+                bullet = _make_wrapping_label(
+                    f"• {item}",
+                    css_classes=("change-item", "dim-label"),
+                )
                 changes_box.append(bullet)
             self.append(changes_box)
 
@@ -239,6 +275,8 @@ class ResponseChooser(Gtk.Box):
     ) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.add_css_class("response-chooser")
+        self.set_vexpand(True)
+        self.set_hexpand(True)
 
         self._options: list[ResponseOption] = list(options)
         self._selected_index: int = 0
@@ -410,12 +448,16 @@ class ResponseChooser(Gtk.Box):
             transition_duration=120,
         )
         self._view_stack.set_vhomogeneous(False)
+        self._view_stack.set_hhomogeneous(False)
+        self._view_stack.set_vexpand(True)
+        self._view_stack.set_hexpand(True)
 
         self._deck_card = self._build_deck_stage()
         self._view_stack.add_named(self._deck_card, "deck")
 
         self._compare_list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        self._view_stack.add_named(self._compare_list_box, "list")
+        self._compare_scroller = _make_vertical_scroller(self._compare_list_box)
+        self._view_stack.add_named(self._compare_scroller, "list")
 
         self.append(self._view_stack)
 
@@ -427,6 +469,8 @@ class ResponseChooser(Gtk.Box):
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         card.add_css_class("result-card")
         card.add_css_class("result-card-accent")
+        card.set_vexpand(True)
+        card.set_hexpand(True)
 
         # Card header row
         header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -437,6 +481,8 @@ class ResponseChooser(Gtk.Box):
 
         self._stage_subtitle_lbl = Gtk.Label()
         self._stage_subtitle_lbl.add_css_class("source-pill")
+        self._stage_subtitle_lbl.set_ellipsize(Pango.EllipsizeMode.END)
+        self._stage_subtitle_lbl.set_max_width_chars(32)
         header.append(self._stage_subtitle_lbl)
 
         self._delta_lbl = Gtk.Label()
@@ -471,14 +517,17 @@ class ResponseChooser(Gtk.Box):
             transition_duration=100,
         )
         self._body_stack.set_vhomogeneous(False)
+        self._body_stack.set_hhomogeneous(False)
+        self._body_stack.set_vexpand(True)
+        self._body_stack.set_hexpand(True)
 
-        self._body_lbl = Gtk.Label(xalign=0.0, wrap=True, selectable=True)
-        self._body_lbl.add_css_class("result-body")
-        self._body_stack.add_named(self._body_lbl, "read")
+        self._body_lbl = _make_wrapping_label(selectable=True, css_classes=("result-body",))
+        self._body_lbl.set_valign(Gtk.Align.START)
+        self._read_scroller = _make_vertical_scroller(self._body_lbl)
+        self._body_stack.add_named(self._read_scroller, "read")
 
         diff_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        self._diff_lbl = Gtk.Label(xalign=0.0, wrap=True, selectable=True)
-        self._diff_lbl.add_css_class("diff-preview")
+        self._diff_lbl = _make_wrapping_label(selectable=True, css_classes=("diff-preview",))
         diff_box.append(self._diff_lbl)
 
         diff_sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
@@ -489,22 +538,22 @@ class ResponseChooser(Gtk.Box):
         clean_heading.add_css_class("caption")
         diff_box.append(clean_heading)
 
-        self._diff_clean_lbl = Gtk.Label(xalign=0.0, wrap=True, selectable=True)
-        self._diff_clean_lbl.add_css_class("result-body")
+        self._diff_clean_lbl = _make_wrapping_label(
+            selectable=True, css_classes=("result-body",)
+        )
         diff_box.append(self._diff_clean_lbl)
-        self._body_stack.add_named(diff_box, "diff")
+        self._diff_scroller = _make_vertical_scroller(diff_box)
+        self._body_stack.add_named(self._diff_scroller, "diff")
 
-        edit_scroller = Gtk.ScrolledWindow()
-        edit_scroller.set_min_content_height(90)
-        edit_scroller.set_max_content_height(220)
-        edit_scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self._edit_view = Gtk.TextView()
         self._edit_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        self._edit_view.set_vexpand(True)
+        self._edit_view.set_hexpand(True)
         self._edit_view.add_css_class("inline-edit-view")
         self._edit_buffer = self._edit_view.get_buffer()
         self._edit_buffer.connect("changed", self._on_edit_buffer_changed)
-        edit_scroller.set_child(self._edit_view)
-        self._body_stack.add_named(edit_scroller, "edit")
+        self._edit_scroller = _make_vertical_scroller(self._edit_view)
+        self._body_stack.add_named(self._edit_scroller, "edit")
 
         card.append(self._body_stack)
 
@@ -654,10 +703,9 @@ class ResponseChooser(Gtk.Box):
 
             card.append(top)
 
-            preview = Gtk.Label(label=opt.text, xalign=0.0, wrap=True)
+            preview = _make_wrapping_label(opt.text, css_classes=("result-body",))
             preview.set_ellipsize(Pango.EllipsizeMode.END)
             preview.set_lines(3)
-            preview.add_css_class("result-body")
             card.append(preview)
 
             click = Gtk.GestureClick()
@@ -737,13 +785,20 @@ class ResponseChooser(Gtk.Box):
         else:
             self._body_stack.set_visible_child_name("read")
 
+        # Reset inner scroll position to the top when displaying an option
+        for scroller in (self._read_scroller, self._diff_scroller):
+            vadj = scroller.get_vadjustment()
+            if vadj is not None:
+                vadj.set_value(0.0)
+
         # Update grammar change bullets
         self._clear_box(self._changes_box)
         if opt.changes:
             for item in opt.changes[:6]:
-                bullet = Gtk.Label(label=f"• {item}", xalign=0.0, wrap=True)
-                bullet.add_css_class("change-item")
-                bullet.add_css_class("dim-label")
+                bullet = _make_wrapping_label(
+                    f"• {item}",
+                    css_classes=("change-item", "dim-label"),
+                )
                 self._changes_box.append(bullet)
             self._changes_box.set_visible(True)
         else:

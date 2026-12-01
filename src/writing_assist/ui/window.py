@@ -13,7 +13,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, GLib, Gtk, Pango  # noqa: E402
 
 from writing_assist.ai_client import AIClient, AIClientError  # noqa: E402
 from writing_assist.clipboard import (  # noqa: E402
@@ -190,15 +190,13 @@ class WritingAssistWindow(Adw.ApplicationWindow):
         self._loading_box.set_visible(False)
         outer.append(self._loading_box)
 
-        # 5. Scrollable results container
-        scrolled = Gtk.ScrolledWindow()
-        scrolled.set_vexpand(True)
-        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-
+        # 5. Results container (ResponseChooser owns its inner vertical
+        #    scrollbars so the chooser bar, card header, and action dock stay pinned)
         self._results_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self._results_box.set_vexpand(True)
+        self._results_box.set_hexpand(True)
         self._results_box.set_margin_bottom(6)
-        scrolled.set_child(self._results_box)
-        outer.append(scrolled)
+        outer.append(self._results_box)
 
         # 6. Footer keyboard hint bar
         footer = Gtk.Label(
@@ -383,6 +381,8 @@ class WritingAssistWindow(Adw.ApplicationWindow):
             xalign=0.0,
             wrap=True,
         )
+        hint.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        hint.set_max_width_chars(1)
         hint.add_css_class("dim-label")
         hint.add_css_class("caption")
         hint.set_hexpand(True)
@@ -916,6 +916,7 @@ class WritingAssistWindow(Adw.ApplicationWindow):
             ),
         )
         status.add_css_class("compact")
+        status.set_vexpand(True)
         self._results_box.append(status)
 
     def _set_loading(self, active: bool, label: str = "Generating...") -> None:
@@ -936,7 +937,18 @@ class WritingAssistWindow(Adw.ApplicationWindow):
         card.append(title)
 
         body = Gtk.Label(label=message, xalign=0.0, wrap=True, selectable=True)
-        card.append(body)
+        body.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        body.set_max_width_chars(1)
+        body.set_hexpand(True)
+        body.set_valign(Gtk.Align.START)
+
+        err_scroller = Gtk.ScrolledWindow()
+        err_scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        err_scroller.set_propagate_natural_width(False)
+        err_scroller.set_propagate_natural_height(True)
+        err_scroller.set_max_content_height(180)
+        err_scroller.set_child(body)
+        card.append(err_scroller)
 
         btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         settings_btn = Gtk.Button(label="Open Settings")
@@ -1043,6 +1055,9 @@ class WritingAssistWindow(Adw.ApplicationWindow):
                 xalign=0.0,
                 wrap=True,
             )
+            body.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+            body.set_max_width_chars(1)
+            body.set_hexpand(True)
             card.append(title)
             card.append(body)
             self._results_box.append(card)

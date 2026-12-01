@@ -221,6 +221,84 @@ class ResponseChooserTests(unittest.TestCase):
             self.assertEqual(win.run_active_mode.call_count, 2)
             self.assertEqual(mock_save.call_count, 2)
 
+    def test_long_output_never_widens_chooser_and_uses_inner_vertical_scrollers(self) -> None:
+        long_email = (
+            "Subject: Weekly Project Updates and Planning Briefing\n\n"
+            "Our team has made significant progress on the Q3 deliverables, with the "
+            "primary design phase now successfully completed and moving into final review. "
+            "Additionally, we have scheduled a cross-functional alignment meeting for "
+            "tomorrow afternoon to discuss resource allocation and ensure everyone is "
+            "aligned on our upcoming milestones.\n\n"
+            "https://example.com/" + ("segment-" * 60)
+        )
+        changes = [
+            f"Clarified sentence {i} with a much longer explanation that must wrap cleanly."
+            for i in range(1, 7)
+        ]
+        chooser = ResponseChooser(
+            [
+                ResponseOption(
+                    "draft-1",
+                    "Draft",
+                    long_email,
+                    subtitle="Professional · Email · Long",
+                    original_text="morning what is new",
+                    changes=changes,
+                ),
+                ResponseOption(
+                    "draft-2",
+                    "Draft 2",
+                    long_email,
+                    subtitle="Professional · Email · Long",
+                    original_text="morning what is new",
+                ),
+            ],
+            on_copy=lambda _t: None,
+            on_replace=lambda _t: None,
+            on_add_variation=lambda: None,
+        )
+
+        for scroller in (
+            chooser._read_scroller,
+            chooser._diff_scroller,
+            chooser._edit_scroller,
+            chooser._compare_scroller,
+        ):
+            hpol, vpol = scroller.get_policy()
+            self.assertEqual(hpol, Gtk.PolicyType.NEVER)
+            self.assertEqual(vpol, Gtk.PolicyType.AUTOMATIC)
+            self.assertFalse(scroller.get_propagate_natural_width())
+            self.assertFalse(scroller.get_propagate_natural_height())
+
+        # Read, Diff, Edit, and Compare List views must all stay horizontally bounded
+        for action in (
+            lambda: None,
+            chooser.toggle_diff,
+            chooser.toggle_edit,
+            chooser.toggle_view_mode,
+        ):
+            action()
+            mh = chooser.measure(Gtk.Orientation.HORIZONTAL, -1)
+            self.assertLessEqual(
+                mh.minimum,
+                600,
+                f"Chooser minimum width expanded to {mh.minimum}",
+            )
+            self.assertLessEqual(
+                mh.natural,
+                600,
+                f"Chooser natural width expanded to {mh.natural}",
+            )
+
+        # Switching options resets vertical scroll position to the top
+        chooser.toggle_view_mode()  # back to deck
+        vadj = chooser._read_scroller.get_vadjustment()
+        vadj.set_upper(500.0)
+        vadj.set_page_size(120.0)
+        vadj.set_value(200.0)
+        chooser.select_index(1)
+        self.assertEqual(vadj.get_value(), 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()
