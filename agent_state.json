@@ -1,15 +1,22 @@
 {
   "schema_version": 1,
-  "active_task_id": "T-022",
+  "active_task_id": "T-023",
   "touched_files": [
+    "src/writing_assist/config.py",
+    "src/writing_assist/ui/theme.py",
+    "src/writing_assist/ui/preferences.py",
     "src/writing_assist/ui/window.py",
+    "src/writing_assist/cli.py",
+    "tests/test_config.py",
+    "tests/test_theme_ui.py",
     "task_board.json",
     "agent_state.json",
-    "outputs/verification/T-022.json"
+    "outputs/verification/T-023.json"
   ],
   "assumptions": [
-    "Keep AssistantWindow.refresh_from_selection intact (referenced by tests/test_capture_replace.py) and only remove the header bar grab_btn (edit-paste-symbolic) widget."
+    "Default theme is 'system' (Adw.ColorScheme.DEFAULT), with 'light' (FORCE_LIGHT) and 'dark' (FORCE_DARK) options.",
+    "Theme selector lives in an Appearance group on the PreferencesDialog Behavior page and live-applies immediately via Adw.StyleManager."
   ],
   "blockers": [],
-  "next_action": "T-022 complete and verified; ready for next task."
+  "next_action": "T-023 complete and verified; ready for next task."
 }

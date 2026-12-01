@@ -16,7 +16,9 @@ from writing_assist.clipboard import detect_capabilities  # noqa: E402
 from writing_assist.config import (  # noqa: E402
     DEFAULT_SHORTCUT,
     PROVIDER_PRESETS,
+    THEME_OPTIONS,
     AppConfig,
+    normalize_theme,
     save_config,
 )
 from writing_assist.portal_paste import (  # noqa: E402
@@ -29,6 +31,7 @@ from writing_assist.shortcut import (  # noqa: E402
     install_gnome_shortcut,
     uninstall_gnome_shortcut,
 )
+from writing_assist.ui.theme import apply_theme  # noqa: E402
 
 
 class PreferencesDialog(Adw.PreferencesDialog):
@@ -45,7 +48,9 @@ class PreferencesDialog(Adw.PreferencesDialog):
         self._config = config
         self._on_saved = on_saved
         self._preset_ids = list(PROVIDER_PRESETS.keys())
+        self._theme_ids = [theme_id for theme_id, _ in THEME_OPTIONS]
         self._suppress_preset_signal = False
+        self._suppress_theme_signal = False
 
         self._build_ai_page()
         self._build_profile_page()
@@ -211,12 +216,32 @@ class PreferencesDialog(Adw.PreferencesDialog):
     def _build_behavior_page(self) -> None:
         page = Adw.PreferencesPage(
             name="behavior",
-            title="Shortcut & Behavior",
+            title="Appearance & Behavior",
             icon_name="preferences-desktop-keyboard-shortcuts-symbolic",
         )
+        page.add(self._build_appearance_group())
         page.add(self._build_workflow_group())
         page.add(self._build_shortcut_group())
         self.add(page)
+
+    def _build_appearance_group(self) -> Adw.PreferencesGroup:
+        appearance_group = Adw.PreferencesGroup(title="Appearance")
+
+        labels = [label for _, label in THEME_OPTIONS]
+        self._theme_row = Adw.ComboRow(
+            title="Theme",
+            subtitle="Follow the system style or force Light or Dark mode",
+            use_markup=False,
+        )
+        self._theme_row.set_model(Gtk.StringList.new(labels))
+        current_theme = normalize_theme(self._config.theme)
+        self._suppress_theme_signal = True
+        self._theme_row.set_selected(self._theme_ids.index(current_theme))
+        self._suppress_theme_signal = False
+        self._theme_row.connect("notify::selected", self._on_theme_changed)
+        appearance_group.add(self._theme_row)
+
+        return appearance_group
 
     def _paste_hint_for_capabilities(self, caps: object) -> str:
         paste_backend = getattr(caps, "paste_backend", None)
@@ -344,6 +369,17 @@ class PreferencesDialog(Adw.PreferencesDialog):
         shortcut_group.add(self._shortcut_status_row)
         return shortcut_group
 
+    def _selected_theme(self) -> str:
+        idx = self._theme_row.get_selected()
+        if 0 <= idx < len(self._theme_ids):
+            return self._theme_ids[idx]
+        return normalize_theme(self._config.theme)
+
+    def _on_theme_changed(self, _combo: Adw.ComboRow, _pspec: object) -> None:
+        if self._suppress_theme_signal:
+            return
+        apply_theme(self._selected_theme())
+
     def _on_preset_changed(self, combo: Adw.ComboRow, _pspec: object) -> None:
         if self._suppress_preset_signal:
             return
@@ -374,6 +410,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
             timeout_seconds=self._config.timeout_seconds,
             default_mode=self._config.default_mode,
             response_language=self._config.response_language,
+            theme=self._selected_theme(),
             auto_capture_selection=self._capture_row.get_active(),
             auto_run_grammar=self._autorun_row.get_active(),
             auto_paste_on_replace=self._autopaste_row.get_active(),

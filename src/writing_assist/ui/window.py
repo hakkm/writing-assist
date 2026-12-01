@@ -44,6 +44,7 @@ from writing_assist.prompts import (  # noqa: E402
     StyleVariant,
 )
 from writing_assist.ui.preferences import PreferencesDialog  # noqa: E402
+from writing_assist.ui.theme import apply_theme  # noqa: E402
 from writing_assist.ui.widgets import (  # noqa: E402
     ChipGroup,
     ResponseChooser,
@@ -68,6 +69,7 @@ class WritingAssistWindow(Adw.ApplicationWindow):
         )
         self._daemon = daemon
         self._config: AppConfig = load_config()
+        apply_theme(self._config.theme)
         self._active_mode: str = self._config.default_mode or "grammar"
         self._response_language: str = self._normalize_language(
             getattr(self._config, "response_language", "auto")
@@ -941,6 +943,7 @@ class WritingAssistWindow(Adw.ApplicationWindow):
         if updated.portal_restore_token != self._config.portal_restore_token:
             self._close_cached_portal_session()
         self._config = updated
+        apply_theme(self._config.theme)
         self._refresh_provider_badge()
         self._refresh_portal_banner()
         self._refresh_compose_profile_controls()

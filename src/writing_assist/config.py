@@ -84,6 +84,21 @@ PROVIDER_PRESETS: dict[str, ProviderPreset] = {
 }
 
 DEFAULT_SHORTCUT = "<Super><Shift>w"
+DEFAULT_THEME = "system"
+THEME_OPTIONS: tuple[tuple[str, str], ...] = (
+    ("system", "System"),
+    ("light", "Light"),
+    ("dark", "Dark"),
+)
+_VALID_THEMES = frozenset(theme_id for theme_id, _ in THEME_OPTIONS)
+
+
+def normalize_theme(theme: str | None) -> str:
+    """Return a valid theme identifier ('system', 'light', or 'dark')."""
+    if not isinstance(theme, str):
+        return DEFAULT_THEME
+    cleaned = theme.strip().lower()
+    return cleaned if cleaned in _VALID_THEMES else DEFAULT_THEME
 
 
 @dataclass(frozen=True)
@@ -122,6 +137,7 @@ class AppConfig:
     timeout_seconds: float = 45.0
     default_mode: str = "grammar"
     response_language: str = "auto"  # "auto" | "en" | "fr"
+    theme: str = DEFAULT_THEME  # "system" | "light" | "dark"
     auto_capture_selection: bool = True
     auto_run_grammar: bool = False
     auto_paste_on_replace: bool = True
@@ -135,6 +151,9 @@ class AppConfig:
     user_organization: str = ""
     user_sign_off: str = ""
     user_context: str = ""
+
+    def __post_init__(self) -> None:
+        self.theme = normalize_theme(self.theme)
 
     def get_user_profile(self) -> UserProfile:
         """Return the configured UserProfile with whitespace trimmed."""

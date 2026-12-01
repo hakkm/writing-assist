@@ -44,5 +44,16 @@
       "python3 scripts/verify_agent.py T-022"
     ],
     "status": "done"
+  },
+  {
+    "id": "T-023",
+    "goal": "Add dark, light, and system theming support via AppConfig.theme, Adw.StyleManager, and an Appearance setting in PreferencesDialog with live preview and tests.",
+    "owner": "builder",
+    "acceptance": [
+      "ruff check src tests scripts",
+      "PYTHONPATH=src python3 -m unittest discover -s tests -v",
+      "python3 scripts/verify_agent.py T-023"
+    ],
+    "status": "done"
   }
 ]

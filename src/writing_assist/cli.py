@@ -102,6 +102,7 @@ def _print_status() -> int:
     print(f"  Config file:    {get_config_path()}")
     print(f"  Provider:       {preset.label} ({cfg.base_url})")
     print(f"  Model:          {cfg.model}")
+    print(f"  Theme:          {cfg.theme}")
     print(f"  AI Ready:       {'yes' if ready_err is None else 'no — ' + ready_err}")
     print(f"  GNOME Shortcut: {shortcut.message}")
     print(f"  Launch Command: {default_launch_command()}")

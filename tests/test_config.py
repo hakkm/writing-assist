@@ -9,10 +9,12 @@ import unittest
 from unittest.mock import patch
 
 from writing_assist.config import (
+    DEFAULT_THEME,
     PROVIDER_PRESETS,
     AppConfig,
     UserProfile,
     load_config,
+    normalize_theme,
     save_config,
 )
 
@@ -103,6 +105,25 @@ class ConfigTests(unittest.TestCase):
             loaded = load_config(path)
             self.assertTrue(loaded.use_profile_in_compose)
             self.assertFalse(loaded.get_user_profile().has_details())
+            self.assertEqual(loaded.theme, DEFAULT_THEME)
+
+    def test_theme_normalization_and_roundtrip(self) -> None:
+        self.assertEqual(normalize_theme("system"), "system")
+        self.assertEqual(normalize_theme("light"), "light")
+        self.assertEqual(normalize_theme("dark"), "dark")
+        self.assertEqual(normalize_theme("  DARK  "), "dark")
+        self.assertEqual(normalize_theme("invalid"), "system")
+        self.assertEqual(normalize_theme(None), "system")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            for mode in ("system", "light", "dark"):
+                save_config(AppConfig(theme=mode), path)
+                loaded = load_config(path)
+                self.assertEqual(loaded.theme, mode)
+
+            path.write_text('{"theme": "neon"}\n', encoding="utf-8")
+            self.assertEqual(load_config(path).theme, "system")
 
 
 if __name__ == "__main__":
