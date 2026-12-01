@@ -28,3 +28,4 @@ htmlcov/
 
 # Agent workbench runtime output
 init_report.json
+outputs/handoff/
