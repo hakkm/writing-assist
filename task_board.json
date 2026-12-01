@@ -1,40 +1,5 @@
 [
   {
-    "id": "T-019",
-    "goal": "Resolve ruff lint and complexity violations in src/writing_assist/__main__.py (F401 unused sys), src/writing_assist/clipboard.py (capture_selected_text C901/PLR0911), and src/writing_assist/portal_paste.py (_call_portal_request, open_remote_desktop_session, export_gtk_parent_window_handle C901/PLR0915) by extracting focused helpers.",
-    "owner": "builder",
-    "acceptance": [
-      "ruff check src/writing_assist/__main__.py src/writing_assist/clipboard.py src/writing_assist/portal_paste.py",
-      "PYTHONPATH=src python3 -m unittest discover -s tests -v",
-      "PYTHONPATH=src python3 scripts/e2e_replace_test.py",
-      "python3 scripts/verify_agent.py T-019"
-    ],
-    "status": "done"
-  },
-  {
-    "id": "T-020",
-    "goal": "Refactor src/writing_assist/ui/widgets.py (938 lines) to resolve ruff violations (ResultCard.__init__ PLR0913/PLR0915, ResponseChooser._build_ui PLR0915, _build_deck_stage PLR0915, _render_selected_option C901/PLR0912/PLR0915) by splitting widget helpers into smaller cohesive units.",
-    "owner": "builder",
-    "acceptance": [
-      "ruff check src/writing_assist/ui/widgets.py",
-      "PYTHONPATH=src python3 -m unittest discover -s tests -v",
-      "python3 scripts/verify_agent.py T-020"
-    ],
-    "status": "done"
-  },
-  {
-    "id": "T-021",
-    "goal": "Refactor src/writing_assist/ui/window.py (1,775 lines), src/writing_assist/ui/app.py (_present_window PLR0913), and src/writing_assist/ui/preferences.py (_build_behavior_page PLR0915) to resolve all remaining ruff violations (_build_ui, _build_compose_controls, _on_key_pressed, prepare_for_presentation) and extract cohesive UI modules/helpers so ruff check src tests scripts passes cleanly.",
-    "owner": "builder",
-    "acceptance": [
-      "ruff check src tests scripts",
-      "PYTHONPATH=src python3 -m unittest discover -s tests -v",
-      "PYTHONPATH=src python3 scripts/e2e_replace_test.py",
-      "python3 scripts/verify_agent.py T-021"
-    ],
-    "status": "done"
-  },
-  {
     "id": "T-022",
     "goal": "Remove the unused header bar grab/paste button (edit-paste-symbolic) from AssistantWindow._build_header_bar in src/writing_assist/ui/window.py.",
     "owner": "builder",
@@ -53,6 +18,28 @@
       "ruff check src tests scripts",
       "PYTHONPATH=src python3 -m unittest discover -s tests -v",
       "python3 scripts/verify_agent.py T-023"
+    ],
+    "status": "done"
+  },
+  {
+    "id": "T-024",
+    "goal": "Prompt all writing modes to avoid em dashes and validate each parsed generation with bounded correction retries.",
+    "owner": "builder",
+    "acceptance": [
+      "ruff check src tests scripts",
+      "PYTHONPATH=src python3 -m unittest discover -s tests -v",
+      "python3 scripts/verify_agent.py T-024"
+    ],
+    "status": "done"
+  },
+  {
+    "id": "T-025",
+    "goal": "Return the final writing result with any persistent em dashes replaced by ASCII hyphens after the existing retries.",
+    "owner": "builder",
+    "acceptance": [
+      "ruff check src tests scripts",
+      "PYTHONPATH=src python3 -m unittest discover -s tests -v",
+      "python3 scripts/verify_agent.py T-025"
     ],
     "status": "done"
   }

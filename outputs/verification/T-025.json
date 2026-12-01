@@ -1,0 +1,10 @@
+{
+  "task_id": "T-025",
+  "passed": true,
+  "commands_run": [
+    "ruff check src tests scripts",
+    "PYTHONPATH=src python3 -m unittest discover -s tests -v"
+  ],
+  "failed_attempts": [],
+  "findings": []
+}

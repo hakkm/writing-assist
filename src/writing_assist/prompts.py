@@ -92,6 +92,17 @@ class StyleVariant:
     text: str
 
 
+def _writing_messages(system: str, text: str) -> list[dict[str, str]]:
+    punctuation_rule = (
+        "Do not use em dashes in any part of your response. "
+        "Rephrase or use suitable punctuation, including where the input uses an em dash."
+    )
+    return [
+        {"role": "system", "content": f"{system}\n{punctuation_rule}"},
+        {"role": "user", "content": text},
+    ]
+
+
 def build_grammar_messages(text: str, language: str = "auto") -> list[dict[str, str]]:
     """Build chat messages for Spelling & Grammar mode."""
     lang_rule = _language_instruction(
@@ -106,12 +117,9 @@ def build_grammar_messages(text: str, language: str = "auto") -> list[dict[str, 
         f"{lang_rule}\n\n"
         "Respond ONLY with a valid JSON object matching this exact schema:\n"
         '{"corrected": "<corrected text>", "changes": ["<brief description of each fix>"]}\n'
-        "If there are no errors and no language change is needed, return the original text unchanged and an empty changes list."
+        "If the text needs no corrections, em dash replacements, or language changes, return the original text unchanged and an empty changes list."
     )
-    return [
-        {"role": "system", "content": system},
-        {"role": "user", "content": text},
-    ]
+    return _writing_messages(system, text)
 
 
 def build_style_messages(
@@ -134,16 +142,13 @@ def build_style_messages(
         f"- {lang_rule}\n"
         "- Output ONLY the rewritten text, with no preamble, quotes, or explanation."
     )
-    return [
-        {"role": "system", "content": system},
-        {"role": "user", "content": text},
-    ]
+    return _writing_messages(system, text)
 
 
 def build_all_styles_messages(text: str, language: str = "auto") -> list[dict[str, str]]:
     """Build chat messages to generate all 5 Galaxy AI writing styles at once."""
     style_lines = "\n".join(
-        f'- "{sid}": {label} — {desc}' for sid, label, desc in WRITING_STYLES
+        f'- "{sid}": {label} ({desc})' for sid, label, desc in WRITING_STYLES
     )
     lang_rule = _language_instruction(
         language,
@@ -158,10 +163,7 @@ def build_all_styles_messages(text: str, language: str = "auto") -> list[dict[st
         "Respond ONLY with a valid JSON object containing these exact string keys:\n"
         '{"professional": "...", "casual": "...", "social": "...", "polite": "...", "emojify": "..."}'
     )
-    return [
-        {"role": "system", "content": system},
-        {"role": "user", "content": text},
-    ]
+    return _writing_messages(system, text)
 
 
 def build_summarize_messages(
@@ -191,10 +193,7 @@ def build_summarize_messages(
         f"{mode_hint}\n"
         f"{lang_rule} Output ONLY the summary with no preamble."
     )
-    return [
-        {"role": "system", "content": system},
-        {"role": "user", "content": text},
-    ]
+    return _writing_messages(system, text)
 
 
 def _user_profile_instruction(user_profile: UserProfile | None, *, fmt: str) -> str:
@@ -269,10 +268,7 @@ def build_compose_messages(
     )
     if profile_block:
         system = f"{system}\n\n{profile_block}"
-    return [
-        {"role": "system", "content": system},
-        {"role": "user", "content": prompt},
-    ]
+    return _writing_messages(system, prompt)
 
 
 def _extract_json_object(raw: str) -> dict[str, Any] | None:

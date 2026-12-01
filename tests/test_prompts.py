@@ -68,6 +68,7 @@ class PromptsTests(unittest.TestCase):
         ):
             self.assertEqual(len(msgs), 2)
             self.assertEqual(msgs[0]["role"], "system")
+            self.assertIn("Do not use em dashes", msgs[0]["content"])
             self.assertEqual(msgs[1]["role"], "user")
 
     def test_parse_plain_response_strips_code_fence(self) -> None:

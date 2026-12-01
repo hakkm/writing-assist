@@ -1,22 +1,16 @@
 {
   "schema_version": 1,
-  "active_task_id": "T-023",
+  "active_task_id": "T-025",
   "touched_files": [
-    "src/writing_assist/config.py",
-    "src/writing_assist/ui/theme.py",
-    "src/writing_assist/ui/preferences.py",
-    "src/writing_assist/ui/window.py",
-    "src/writing_assist/cli.py",
-    "tests/test_config.py",
-    "tests/test_theme_ui.py",
+    "src/writing_assist/ai_client.py",
+    "tests/test_ai_client.py",
     "task_board.json",
     "agent_state.json",
-    "outputs/verification/T-023.json"
+    "outputs/verification/T-025.json"
   ],
   "assumptions": [
-    "Default theme is 'system' (Adw.ColorScheme.DEFAULT), with 'light' (FORCE_LIGHT) and 'dark' (FORCE_DARK) options.",
-    "Theme selector lives in an Appearance group on the PreferencesDialog Behavior page and live-applies immediately via Adw.StyleManager."
+    "Keep the existing two correction retries and apply the replacement to all final writing fields."
   ],
   "blockers": [],
-  "next_action": "T-023 complete and verified; ready for next task."
+  "next_action": "T-025 complete and verified."
 }

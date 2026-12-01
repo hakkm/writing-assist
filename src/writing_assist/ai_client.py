@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
-from typing import Any
+from collections.abc import Callable
+from dataclasses import replace
+from typing import Any, TypeVar
 from urllib import error as urllib_error
 from urllib import request as urllib_request
 
@@ -25,6 +27,31 @@ try:
     import httpx
 except ImportError:  # pragma: no cover - fallback when httpx is not installed
     httpx = None  # type: ignore[assignment]
+
+
+_MAX_WRITING_ATTEMPTS = 3
+_WritingResult = TypeVar("_WritingResult", str, GrammarResult, list[StyleVariant])
+
+
+def _contains_em_dash(result: str | GrammarResult | list[StyleVariant]) -> bool:
+    if isinstance(result, str):
+        return "\u2014" in result
+    if isinstance(result, GrammarResult):
+        return "\u2014" in result.corrected or any("\u2014" in note for note in result.changes)
+    return any("\u2014" in variant.text for variant in result)
+
+
+def _replace_em_dashes(result: _WritingResult, original: str) -> _WritingResult:
+    if isinstance(result, str):
+        return result.replace("\u2014", "-")
+    if isinstance(result, GrammarResult):
+        corrected = result.corrected.replace("\u2014", "-")
+        return GrammarResult(
+            corrected=corrected,
+            changes=[note.replace("\u2014", "-") for note in result.changes],
+            has_changes=corrected.strip() != original.strip(),
+        )
+    return [replace(variant, text=variant.text.replace("\u2014", "-")) for variant in result]
 
 
 class AIClientError(RuntimeError):
@@ -157,6 +184,33 @@ class AIClient:
             raise AIClientError("Provider returned an empty response.")
         return content.strip()
 
+    def _generate(
+        self,
+        messages: list[dict[str, str]],
+        parse: Callable[[str], _WritingResult],
+        *,
+        temperature: float | None = None,
+        json_mode: bool = False,
+    ) -> _WritingResult:
+        request = messages
+        for _ in range(_MAX_WRITING_ATTEMPTS):
+            raw = self.chat(request, temperature=temperature, json_mode=json_mode)
+            result = parse(raw)
+            if not _contains_em_dash(result):
+                return result
+            request = [
+                *messages,
+                {"role": "assistant", "content": raw},
+                {
+                    "role": "user",
+                    "content": (
+                        "Revise your previous response to remove every em dash. "
+                        "Preserve the meaning, language, and requested output format."
+                    ),
+                },
+            ]
+        return _replace_em_dashes(result, original=messages[-1]["content"])
+
     def _resolve_language(self, language: str | None) -> str:
         if language is not None:
             return language
@@ -164,12 +218,12 @@ class AIClient:
 
     def check_grammar(self, text: str, *, language: str | None = None) -> GrammarResult:
         """Run Mode 1: Spelling & Grammar."""
-        raw = self.chat(
+        return self._generate(
             build_grammar_messages(text, language=self._resolve_language(language)),
+            lambda raw: parse_grammar_response(raw, text),
             temperature=min(self.config.temperature, 0.2),
             json_mode=True,
         )
-        return parse_grammar_response(raw, text)
 
     def rewrite_style(
         self,
@@ -182,10 +236,11 @@ class AIClient:
         from writing_assist.prompts import WRITING_STYLES
 
         label = next((lbl for sid, lbl, _ in WRITING_STYLES if sid == style_id), style_id.title())
-        raw = self.chat(
-            build_style_messages(text, style_id, language=self._resolve_language(language))
+        rewritten = self._generate(
+            build_style_messages(text, style_id, language=self._resolve_language(language)),
+            parse_plain_response,
         )
-        return StyleVariant(style_id=style_id, label=label, text=parse_plain_response(raw))
+        return StyleVariant(style_id=style_id, label=label, text=rewritten)
 
     def rewrite_all_styles(
         self,
@@ -194,11 +249,11 @@ class AIClient:
         language: str | None = None,
     ) -> list[StyleVariant]:
         """Run Mode 2: Writing Style for all 5 Galaxy AI tones at once."""
-        raw = self.chat(
+        return self._generate(
             build_all_styles_messages(text, language=self._resolve_language(language)),
+            parse_all_styles_response,
             json_mode=True,
         )
-        return parse_all_styles_response(raw)
 
     def summarize(
         self,
@@ -208,10 +263,10 @@ class AIClient:
         language: str | None = None,
     ) -> str:
         """Run Mode 3: Summarize."""
-        raw = self.chat(
-            build_summarize_messages(text, fmt=fmt, language=self._resolve_language(language))
+        return self._generate(
+            build_summarize_messages(text, fmt=fmt, language=self._resolve_language(language)),
+            parse_plain_response,
         )
-        return parse_plain_response(raw)
 
     def compose(
         self,
@@ -230,7 +285,7 @@ class AIClient:
             else bool(include_profile)
         )
         profile = self.config.get_user_profile() if use_profile else None
-        raw = self.chat(
+        return self._generate(
             build_compose_messages(
                 prompt,
                 tone=tone,
@@ -238,9 +293,9 @@ class AIClient:
                 length=length,
                 language=self._resolve_language(language),
                 user_profile=profile,
-            )
+            ),
+            parse_plain_response,
         )
-        return parse_plain_response(raw)
 
     def test_connection(self) -> str:
         """Verify provider connectivity with a minimal chat request."""
